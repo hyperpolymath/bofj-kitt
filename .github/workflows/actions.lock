@@ -36,6 +36,7 @@ workflows:
         - 'webfactory/ssh-agent@v0.10.0'
     '.github/workflows/openssf-compliance.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/proven.yml': []
     '.github/workflows/push-email-notify.yml':
         - 'hyperpolymath/smtp-notify-action@v0.5.1'
     '.github/workflows/release.yml':
