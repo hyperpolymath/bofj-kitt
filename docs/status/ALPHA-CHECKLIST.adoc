@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Defensible Alpha Checklist — bofj-kitt
+
+This file lists what a first alpha of bofj-kitt may claim, the evidence for
+each claim, and what it does not claim. It is a draft for the owner. The
+owner decides whether to cut the alpha, picks the version, and cuts and
+signs the tag. Nothing here assigns a CRG grade or a Proof Witness Grade.
+
+Evidence was taken in an agent session on 2026-11-30, on branch
+`fix/proof-lanes-and-alpha` (base `main` at `cff4918`). Session results are
+not CI receipts. Where a check ran only in the session, the row says so.
+
+== What "alpha" means here
+
+CRG v2.0 places Alpha at grade D: RSR-compliant, per-capability tests and a
+documented scope, with test counts cited in
+`.machine_readable/descriptiles/STATE.a2ml` or CI
+(`docs/status/READINESS.adoc` §1). `READINESS.adoc` still records grade X
+(assessed 2026-07-16). This checklist does not change that grade; the
+assessor does.
+
+== Claims, with evidence
+
+[cols="3,4,1", options="header"]
+|===
+|Claim |Evidence |Status
+
+|The `provers` engine (`tools/proof-toolchain/provers`, Rust, 1,756 lines, no `unsafe`) builds and its unit tests pass.
+|`cargo test --locked`: 17 passed, 0 failed. `cargo clippy --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean. Host Rust 1.97.0. Session only; no workflow builds the crate.
+|`TESTED`
+
+|`provers.sh render` reproduces the committed agent-session setup script, allowlists and variable names.
+|`provers.sh render --check`: "7 files match the manifests", exit 0. Session only.
+|`TESTED`
+
+|`provers.sh doctor --json` writes a capability record and never reports an absent tool as present.
+|The SessionStart hook wrote `.session/capability-record.json` (1 PRESENT, 1 DRIFT, 49 UNAVAILABLE, each with a reason). `tests/provers_test.sh` and `tests/session_hook_test.sh` pass.
+|`TESTED`
+
+|Session commit signing fails closed in `cert` mode.
+|`tests/session_signing_cert_test.sh` passes (with the pinned `openssh-client` 1:9.6p1-3ubuntu13.20 installed). `key` mode is the default.
+|`TESTED`
+
+|The shell tooling behaves as its tests describe.
+|10 of 11 scripts in `tests/` pass in the session. `tests/proof_check_test.sh` did not complete (see "Not run").
+|`TESTED` (10 of 11)
+
+|Governance CI is green on `main`.
+|On `cff4918`: estate / governance, hygiene, languages, manifests and advisory; Estate Governance Policy; openssf-compliance; the secret scans; CodeQL; Hypatia: all success.
+|CI receipt
+
+|The repository makes no first-party proof claim.
+|`docs/status/PROOF-STATUS.adoc` ledger: no obligations. The template proof files are checked as fixtures only (census below).
+|—
+|===
+
+== Proof census (template fixtures, not obligations)
+
+Denominator: 11 proof files under `verification/proofs/` (1 Agda, 1 Coq,
+1 Lean 4, 6 Idris2, 1 TLA+, plus the Agda library file, which is not a
+proof). The 10 proof sources:
+
+[cols="2,2,2", options="header"]
+|===
+|File(s) |Checker (pinned) |Result 2026-11-30, session
+
+|`agda/Properties.agda` (1)
+|Agda 2.6.3, stdlib 1.7.3, `--safe --without-K --cubical-compatible`
+|Checked
+
+|`coq/TypeSafety.v` (1)
+|Coq 8.18.0
+|Checked; `Print Assumptions type_soundness`: closed
+
+|`lean4/ApiTypes.lean` (1)
+|Lean 4.13.0
+|Checked after the fix in this branch; `propext` only, for `map_id` and `map_comp`
+
+|`idris2/Types.idr`, `idris2/ABI/*.idr` (6)
+|Idris2 0.8.0
+|See `PROOF-STATUS.adoc`
+
+|`tlaplus/StateMachine.tla` (1)
+|TLC
+|Not run: no fixed pin (`resolve-stable`)
+|===
+
+The escape-hatch scan passes on all 10.
+
+== What this alpha does NOT claim
+
+* No product capability. `kitt init` and `kitt connect` do not exist
+  (ROADMAP M4). There is no BoJ server integration (M5).
+* No formal verification of anything in this repository. The template
+  proofs above say nothing about bofj-kitt. The Rust engine has no Creusot,
+  Verus or Kani result: Creusot and Verus are `UNAVAILABLE` (pin
+  `resolve`), and Kani has no target (no `unsafe`).
+* No CI receipt for the proof checks or for `tests/`: no workflow runs them.
+* No working Proven umbrella gate: `.github/workflows/proven.yml` still
+  carries the `__PROVEN_SHA__` placeholder and fails on every run.
+* No working forge mirrors: the SSH forge secrets and `RADICLE_KEY` are not
+  set (ROADMAP M4, owner items).
+* No repo deed: there is no `bofj-kitt_chora.deed`; `kyq`, `deed` and `k9`
+  have no pinned release.
+* The agent-session environment is rendered, not applied: the owner pastes
+  `tools/environments/rendered/agent-session/` into the real environment.
+* No signed commits from agent sessions in this pass:
+  `CLAUDE_SIGNING_KEY` is not configured. No `main` ruleset requires
+  signatures.
+
+== Not run, with reasons
+
+* `tests/proof_check_test.sh`: the test puts only a fixed set of
+  utilities on `PATH`, and in this hosted session `rm` is a guard that
+  hands off to "the next `rm` on `PATH`", which that set lacks, so the
+  test stops at its first case (exit 127). The same happens on unmodified
+  `main`. Its new locale case was exercised directly against
+  `scripts/proof-check.sh` with a stub `agda` instead.
+* TLC, Creusot, Verus, Kani: no fixed pin in `toolchain.kyaml`.
+
+== Blocking items before a tag
+
+. `actions.lock` is out of sync on `main` (`proven.yml` has no key). See
+  the hub decision list.
+. `proven.yml` needs a real pin, or removal until one exists.
+. The owner reviews this list and picks the version.
