@@ -134,7 +134,7 @@ strip_comments() {  # strip_comments <file>
     esac
     LC_ALL=C awk -v lt="$line_tok" -v op="$open" -v cl="$close" -v doc="$doc" -v agda="$agda" -v charlit="$charlit" -v q="'" \
         -v multiline="$multiline" -v interp="$interp" '
-        BEGIN { depth = 0; instr = 0; ip = 0 }
+        BEGIN { depth = 0; instr = 0; ip = 0; iok = 0 }
         {
             out = ""; i = 1; n = length($0)
             if (!multiline) { instr = 0; ip = 0 }
@@ -151,7 +151,7 @@ strip_comments() {  # strip_comments <file>
                     out = out c; i++; continue
                 }
                 if (instr) {  # string contents are dropped: a word there is not code
-                    if (interp != "" && substr($0, i, length(interp)) == interp) {
+                    if (interp != "" && iok && substr($0, i, length(interp)) == interp) {
                         ip = 1; out = out " "; i += length(interp); continue
                     }
                     if (c == "\\") { i += 2; continue }
@@ -168,7 +168,12 @@ strip_comments() {  # strip_comments <file>
                         if (j > 0 && j <= 8) { i += j + 2; continue }
                     } else if (substr($0, i + 2, 1) == q) { i += 3; continue }
                 }
-                if (c == "\"") { instr = 1; out = out c; i++; continue }
+                # Lean interpolates only in s!"", m!"" and f!""; a plain Lean string
+                # is all text. Idris2 interpolates `\{` in every string.
+                if (c == "\"") {
+                    iok = (interp != "{") || substr($0, i - 2, 2) ~ /^[smf]!$/
+                    instr = 1; out = out c; i++; continue
+                }
                 # A removed comment leaves a space, so `id/- c -/sorry` scans as
                 # `id sorry`, not as the single word `idsorry`.
                 if (two == op && substr($0, i, 3) != "{-#") { depth = 1; out = out " "; i += 2; continue }

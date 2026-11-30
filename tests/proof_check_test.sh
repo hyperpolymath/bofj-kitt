@@ -134,6 +134,10 @@ scan_expect 1 lean4/D.lean 'def unchecked : Nat := id/- gap -/sorry'
 # the string text around it is not.
 scan_expect 1 lean4/D.lean 'def unchecked : String := s!"{(sorry : Nat)}"'
 scan_expect 0 lean4/D.lean 'def s := s!"no sorry here {1 + 1} or here"'
+# Only s!, m! and f! strings interpolate in Lean: braces in a plain string
+# are text.
+scan_expect 0 lean4/D.lean 'def note := "{sorry}"'
+scan_expect 1 lean4/D.lean 'def msg := m!"{(sorry : Nat)}"'
 scan_expect 1 idris2/B.idr 'f = "a \{believe_me x} b"'
 scan_expect 0 idris2/B.idr 'f = "believe_me \{show 1} text"'
 # A string that spans lines (Lean, Coq) stays a string on the next line, so a

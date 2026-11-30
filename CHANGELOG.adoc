@@ -39,8 +39,10 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   string (Lean `s!"{(sorry : Nat)}"`, Idris2 `"\{believe_me x}"`); and a
   comment opener inside a string spanning lines (Lean, Coq), which hid the
   code after it. A removed comment now leaves a space, interpolated terms
-  are scanned as code, and Lean and Coq string state carries across lines.
-  Plain string text is still ignored. Each case is in
+  are scanned as code (in Lean only inside `s!`, `m!` and `f!` strings, the
+  ones that interpolate; Idris2 interpolates `\{` in every string), and
+  Lean and Coq string state carries across lines. Plain string text,
+  braces included, is still ignored. Each case is in
   `tests/proof_check_test.sh`; `main`'s script misses all 5.
 * The Lean leg passed a file that uses `sorry`: Lean exits 0 and only warns.
   The leg now fails a file whose Lean output contains
