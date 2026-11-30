@@ -100,11 +100,20 @@ passes on all 10.
   `resolve`), and Kani has no target (no `unsafe`).
 * No CI receipt for the proof checks or for `tests/`: no workflow runs them.
 * No working Proven umbrella gate: `.github/workflows/proven.yml` still
-  carries the `__PROVEN_SHA__` placeholder and fails on every run.
+  carries the `__PROVEN_SHA__` placeholder and fails on every run. Draft
+  #148 pins it; until that merges and a Proven run passes, this stands.
 * No working forge mirrors: the SSH forge secrets and `RADICLE_KEY` are not
   set (ROADMAP M4, owner items).
 * No repo deed: there is no `bofj-kitt_chora.deed`; `kyq`, `deed` and `k9`
   have no pinned release.
+* No canonical JSON across the repository. The standards JSON gate (pinned
+  standards `15807bf`, report mode, run by the hub on `fc50764`) checked 6
+  files: 1 canonical, 5 not canonical (`.github/label-classifier.json`,
+  `.github/labels.json`, `.github/rulesets/Immutable-Tags.json`,
+  `.github/rulesets/Optimus-Branch.json`,
+  `examples/web-project-deno.json`), and 1 JSONC carve-out. The gate is
+  report-only. The ruleset files are not rewritten here: what consumes them
+  has not been checked.
 * The agent-session environment is rendered, not applied: the owner pastes
   `tools/environments/rendered/agent-session/` into the real environment.
 * No signed commits from agent sessions in this pass:
@@ -123,7 +132,11 @@ passes on all 10.
 
 == Blocking items before a tag
 
-. `actions.lock` is out of sync on `main` (`proven.yml` has no key). See
-  the hub decision list.
-. `proven.yml` needs a real pin, or removal until one exists.
-. The owner reviews this list and picks the version.
+. `actions.lock` is out of sync on `main` (`proven.yml` has no key): draft
+  #147 adds the key (fix step 4 of `scripts/check-lock-sync.sh`).
+. `proven.yml` carries the `__PROVEN_SHA__` placeholder: draft #148 pins
+  `proven-cicd-and-workflows` commit `9009d1dbc49301d098aa3c921f685de4d2ee8e85`
+  (`# v0.1.2`; the owner cuts that tag). Stacked on #147.
+. Version, relayed by the hub as the owner's ruling (2026-11-30):
+  `v0.3.0-alpha.1` on the merge commit of this PR, after #147 and #148
+  merge. The owner cuts and signs the tag.
