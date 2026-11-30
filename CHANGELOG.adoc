@@ -16,6 +16,17 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   Both now bind `{max : Nat}`; the statements are unchanged. Checked on
   2026-11-30 (session): `#print axioms` gives `propext` for `map_id` and
   `map_comp` (from `simp`) and no axioms for the other two.
+* 5 of the 6 Idris2 template files under `verification/proofs/idris2/`
+  did not check under Idris2 0.8.0. Fixed without any escape hatch (every
+  file stays `%default total`): `Data.Nat` imports added; `lteRefl`, which
+  no longer exists, replaced by constructors; `FieldAligned` and
+  `CABICompliant.sizeAligned` claimed a non-zero witness for an arbitrary
+  alignment, which is ill-typed, and now carry the witness, so they also
+  state that the alignment is non-zero; `boundedLeMax` and
+  `safePtrNeverNull` returned erased fields at run time and are now erased
+  proofs; `handlePtrEq` used a non-linear pattern and is now proved, with
+  `soUnique` showing that the erased `So` witnesses are equal. Checked on
+  2026-11-30 (session, Idris2 built from tag `v0.8.0`).
 * `scripts/proof-check.sh`: the Agda leg failed under a non-UTF-8 locale
   (POSIX, the default in many containers) with a code-page error that is
   not a proof failure. It now runs Agda with `LC_ALL=C.UTF-8` unless the

@@ -77,15 +77,18 @@ proof). The 10 proof sources:
 |Checked after the fix in this branch; `propext` only, for `map_id` and `map_comp`
 
 |`idris2/Types.idr`, `idris2/ABI/*.idr` (6)
-|Idris2 0.8.0
-|See `PROOF-STATUS.adoc`
+|Idris2 0.8.0 (built from tag `v0.8.0`)
+|All 6 checked after fixes; 5 of 6 failed on `main` (details in `PROOF-STATUS.adoc`)
 
 |`tlaplus/StateMachine.tla` (1)
 |TLC
 |Not run: no fixed pin (`resolve-stable`)
 |===
 
-The escape-hatch scan passes on all 10.
+Total: 9 of 10 checked, 1 not run (TLA+). Before this branch, on `main`:
+2 of 10 checked with the pinned tools (Coq, and Agda only under a UTF-8
+locale); Lean and 5 of 6 Idris2 files failed. The escape-hatch scan
+passes on all 10.
 
 == What this alpha does NOT claim
 

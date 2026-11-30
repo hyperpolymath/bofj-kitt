@@ -30,8 +30,9 @@ environment tooling, not to provision anything you depend on.
 
 == Changes since the last pass
 
-* Fixed: the Lean 4 template proof (`ApiTypes.lean`) now checks under the
-  pinned Lean 4.13.0.
+* Fixed: the Lean 4 template proof (`ApiTypes.lean`) and 5 of the 6
+  Idris2 template files now check under the pinned Lean 4.13.0 and
+  Idris2 0.8.0.
 * Fixed: the Agda proof leg no longer fails under a non-UTF-8 locale.
 * Fixed: the aspect test no longer fails on prose that names an escape
   hatch; it uses the comment-aware scan.
@@ -43,8 +44,8 @@ environment tooling, not to provision anything you depend on.
   `verification/proofs/` are template fixtures and prove nothing about
   bofj-kitt.
 * Those fixtures were checked in an agent session on 2026-11-30 with the
-  pinned Agda 2.6.3, Coq 8.18.0 and Lean 4.13.0, and the Idris2 0.8.0
-  pin; the results are session results, not CI receipts.
+  pinned Agda 2.6.3, Coq 8.18.0, Lean 4.13.0 and Idris2 0.8.0: 9 of 10
+  checked, TLA+ not run. These are session results, not CI receipts.
 * The `provers` engine: 17 unit tests pass; clippy and rustfmt are clean.
   No formal verification (Creusot, Verus and Kani did not run).
 

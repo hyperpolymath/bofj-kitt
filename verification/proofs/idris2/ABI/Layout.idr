@@ -7,6 +7,8 @@
 
 module ABI.Layout
 
+import Data.Nat
+
 %default total
 
 ||| Witness that a type has a known size in bytes at compile time.
@@ -43,10 +45,11 @@ record StructField where
   fieldSize : Nat
   fieldAlignment : Nat
 
-||| Proof that a field is correctly aligned within a struct.
+||| Proof that a field is correctly aligned within a struct: its alignment
+||| is non-zero, and its offset is a multiple of that alignment.
 public export
 FieldAligned : StructField -> Type
-FieldAligned f = modNatNZ (fieldOffset f) (fieldAlignment f) SIsNonZero = 0
+FieldAligned f = (nz : IsSucc (fieldAlignment f) ** modNatNZ (fieldOffset f) (fieldAlignment f) nz = 0)
 
 ||| Proof that a field does not overflow past a given struct size.
 public export
