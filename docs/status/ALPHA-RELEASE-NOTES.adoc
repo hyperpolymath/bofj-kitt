@@ -4,7 +4,7 @@
 Draft for the owner. Version `v0.3.0-alpha.1`, as relayed by the hub as the
 owner's ruling on 2026-11-30 (`STATE.a2ml` says `0.3.0`; the `provers`
 crate keeps its own `0.1.0`). The tag goes on the merge commit of #146,
-after #147 and #148 merge. The owner cuts and signs it. Evidence for every
+now that #147 and #148 have merged. The owner cuts and signs it. Evidence for every
 line below is in `docs/status/ALPHA-CHECKLIST.adoc`.
 
 == What this is
@@ -28,6 +28,9 @@ environment tooling, not to provision anything you depend on.
   commit signing in cloud sessions (`key` mode by default; `cert` mode
   built and off).
 * Governance and secret-scanning CI that passes on `main`.
+* The Proven umbrella gate, pinned to `proven-cicd-and-workflows` `9009d1d`
+  (`# v0.1.2`) with its stamped lock gate. It passes on `main` (`5d64e9f`):
+  it runs every script in `tests/` and builds and unit-tests the Rust engine.
 
 == Changes since the last pass
 
@@ -52,9 +55,7 @@ environment tooling, not to provision anything you depend on.
 
 == Known limitations
 
-* No CI workflow runs the proof checks or `tests/`.
-* The Proven umbrella gate (`proven.yml`) has a placeholder pin and fails
-  (pinned in #148; update this line once a Proven run passes).
+* No CI workflow runs the proof checks (`scripts/proof-check.sh`).
 * The forge mirrors fail for missing secrets.
 * No `bofj-kitt_chora.deed`; `kyq`, `deed` and `k9` have no pinned release.
 * The rendered agent-session environment is not yet applied.

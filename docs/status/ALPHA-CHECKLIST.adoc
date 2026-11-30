@@ -26,7 +26,7 @@ assessor does.
 |Claim |Evidence |Status
 
 |The `provers` engine (`tools/proof-toolchain/provers`, Rust, 1,756 lines, no `unsafe`) builds and its unit tests pass.
-|`cargo test --locked`: 17 passed, 0 failed. `cargo clippy --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean. Host Rust 1.97.0. Session only; no workflow builds the crate.
+|`cargo test --locked`: 17 passed, 0 failed. `cargo clippy --all-targets -- -D warnings`: clean. `cargo fmt --check`: clean. Host Rust 1.97.0 in the session; in CI the Proven gate's `build-rust` and `unit-rust` pass on `main` (`5d64e9f`).
 |`TESTED`
 
 |`provers.sh render` reproduces the committed agent-session setup script, allowlists and variable names.
@@ -42,8 +42,12 @@ assessor does.
 |`TESTED`
 
 |The shell tooling behaves as its tests describe.
-|10 of 11 scripts in `tests/` pass in the session. `tests/proof_check_test.sh` did not complete (see "Not run").
-|`TESTED` (10 of 11)
+|10 of 11 scripts in `tests/` pass in the session; `tests/proof_check_test.sh` did not complete there (see "Not run"). In CI, Proven `unit-shell` runs all 11 and passes on `main` (`5d64e9f`).
+|`TESTED` (11 of 11 in CI)
+
+|The Proven umbrella gate passes on `main`: it builds and unit-tests the Rust engine and runs every script in `tests/`.
+|On `5d64e9f` (#148 merged), Proven run 46482178974: plan, integrity, lock, unit-shell (11 of 11 scripts, TAP-counted), unit-rust and build-rust pass, so `proven / verdict` is success; `Proven lock gate` is success. Pinned to `proven-cicd-and-workflows` `9009d1d` (`# v0.1.2`). Smoke and p2p are waived until 2027-01-15.
+|CI receipt
 
 |Governance CI is green on `main`.
 |On `cff4918`: estate / governance, hygiene, languages, manifests and advisory; Estate Governance Policy; openssf-compliance; the secret scans; CodeQL; Hypatia: all success.
@@ -98,10 +102,9 @@ passes on all 10.
   proofs above say nothing about bofj-kitt. The Rust engine has no Creusot,
   Verus or Kani result: Creusot and Verus are `UNAVAILABLE` (pin
   `resolve`), and Kani has no target (no `unsafe`).
-* No CI receipt for the proof checks or for `tests/`: no workflow runs them.
-* No working Proven umbrella gate: `.github/workflows/proven.yml` still
-  carries the `__PROVEN_SHA__` placeholder and fails on every run. Draft
-  #148 pins it; until that merges and a Proven run passes, this stands.
+* No CI receipt for the proof checks: no workflow runs `scripts/proof-check.sh`.
+  (`tests/` and the Rust engine do run in CI now, under the Proven gate; see
+  the claims above.)
 * No working forge mirrors: the SSH forge secrets and `RADICLE_KEY` are not
   set (ROADMAP M4, owner items).
 * No repo deed: there is no `bofj-kitt_chora.deed`; `kyq`, `deed` and `k9`
@@ -132,11 +135,11 @@ passes on all 10.
 
 == Blocking items before a tag
 
-. `actions.lock` is out of sync on `main` (`proven.yml` has no key): draft
-  #147 adds the key (fix step 4 of `scripts/check-lock-sync.sh`).
-. `proven.yml` carries the `__PROVEN_SHA__` placeholder: draft #148 pins
-  `proven-cicd-and-workflows` commit `9009d1dbc49301d098aa3c921f685de4d2ee8e85`
-  (`# v0.1.2`; the owner cuts that tag). Stacked on #147.
+. Done: `actions.lock` back in sync on `main` (#147, merged as `79810d2`).
+. Done: Proven pinned to `proven-cicd-and-workflows` commit
+  `9009d1dbc49301d098aa3c921f685de4d2ee8e85` with the stamped lock gate
+  (#148, merged as `5d64e9f`); `proven / verdict` passes on `main`. The owner
+  cuts the `v0.1.2` tag on that suite commit.
 . Version, relayed by the hub as the owner's ruling (2026-11-30):
   `v0.3.0-alpha.1` on the merge commit of this PR, after #147 and #148
-  merge. The owner cuts and signs the tag.
+  merged. The owner cuts and signs the tag.
