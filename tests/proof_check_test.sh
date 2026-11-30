@@ -25,6 +25,7 @@ for tool in agda coqc lean idris2; do
 #!/bin/sh
 [ "\$1" = --version ] && { echo "$tool stub 0"; exit 0; }
 echo "\$*" >> "$work/$tool.args"
+echo "\${LC_ALL:-}" >> "$work/$tool.locale"
 [ "\${STUB_FAIL:-}" = "$tool" ] && exit 1
 : > built-artefact
 exit 0
@@ -62,6 +63,18 @@ grep -q -- '--no-libraries -i . -i /opt/stdlib Properties.agda' "$work/agda.args
 (cd "$work" && AGDA_STDLIB=lib/stdlib run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda)
 grep -q -- "-i $work/lib/stdlib Properties.agda" "$work/agda.args" ||
     fail "relative AGDA_STDLIB not made absolute: $(cat "$work/agda.args")"
+
+# Agda decodes its Unicode sources through the locale. Under a non-UTF-8
+# locale the leg runs Agda with LC_ALL=C.UTF-8 (and no `env` or `locale`
+# binary, neither of which is on this PATH); a UTF-8 locale is kept as given.
+: > "$work/agda.locale"
+LC_ALL= LC_CTYPE= LANG= run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda
+[ "$(sort -u "$work/agda.locale")" = "C.UTF-8" ] ||
+    fail "agda not run under a UTF-8 locale from POSIX: $(cat "$work/agda.locale")"
+: > "$work/agda.locale"
+LC_ALL= LC_CTYPE= LANG=en_GB.UTF-8 run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda
+[ "$(sort -u "$work/agda.locale")" = "en_GB.UTF-8" ] ||
+    fail "a UTF-8 caller locale was not kept: $(cat "$work/agda.locale")"
 
 # A missing checker is UNAVAILABLE with exit 3, never a pass.
 rm "$work/stubs/lean"

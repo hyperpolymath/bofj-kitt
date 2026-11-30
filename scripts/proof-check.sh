@@ -202,11 +202,21 @@ fi
 for leg in "${legs[@]}"; do
     case "$leg" in
         agda)
+            # Agda reads its Unicode sources through the locale's encoding and
+            # fails under a non-UTF-8 locale (POSIX, the default in many CI
+            # containers) with a code-page error that is not a proof failure.
+            # Only the encoding changes here; the §2.1 flags are untouched.
+            # Pure bash, so the leg needs no `locale` or `env` binary.
+            agda_lc="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
+            case "$agda_lc" in
+                *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;
+                *) agda_lc=C.UTF-8 ;;
+            esac
             if [ -n "${AGDA_STDLIB:-}" ]; then
-                run_files agda agda agda agda agda --safe --without-K --cubical-compatible \
+                LC_ALL="$agda_lc" run_files agda agda agda agda agda --safe --without-K --cubical-compatible \
                     --no-libraries -i . -i "$AGDA_STDLIB"
             else
-                run_files agda agda agda agda agda --safe --without-K --cubical-compatible
+                LC_ALL="$agda_lc" run_files agda agda agda agda agda --safe --without-K --cubical-compatible
             fi ;;
         coq)    run_files coq coqc coq v coqc ;;
         lean4)  run_files lean4 lean lean4 lean lean ;;

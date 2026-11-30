@@ -76,13 +76,22 @@ else
     pass "No dangerous Idris2 patterns (believe_me, assert_total)"
 fi
 
-# Coq/Lean dangerous patterns
-DANGEROUS_PROOF=$(grep -rn '\bAdmitted\b\|\bsorry\b\|\bunsafeCoerce\b\|\bObj\.magic\b' src/ verification/ 2>/dev/null | grep -v "test" | grep -v "comment" || true)
+# Proof escape hatches in Agda, Idris2, Lean and Coq code under src/ and
+# verification/. This uses the comment-aware scan of scripts/proof-check.sh,
+# so the same words in prose (README files) or in comments do not count, and
+# every language's own hatches are covered (Admitted, sorry, postulate,
+# TERMINATING, believe_me, Obj.magic, ...). A plain grep matched prose and
+# failed on files with no escape hatch in code.
+DANGEROUS_PROOF=""
+for tree in src verification; do
+    [ -d "$tree" ] || continue
+    out=$(scripts/proof-check.sh --proofs-dir "$tree" scan 2>&1) || DANGEROUS_PROOF="${DANGEROUS_PROOF}${out}"$'\n'
+done
 if [ -n "$DANGEROUS_PROOF" ]; then
     fail "Dangerous proof patterns found:"
-    echo "$DANGEROUS_PROOF" | head -5
+    echo "$DANGEROUS_PROOF" | head -10
 else
-    pass "No dangerous proof patterns (Admitted, sorry, unsafeCoerce)"
+    pass "No proof escape hatches in code (Admitted, sorry, postulate, believe_me, ...)"
 fi
 
 # ═══════════════════════════════════════════════════════════════════════

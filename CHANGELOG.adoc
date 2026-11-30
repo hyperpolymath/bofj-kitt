@@ -10,6 +10,25 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Fixed
 
+* `verification/proofs/lean4/ApiTypes.lean` did not check under Lean 4.13.0
+  (6 errors). `bounded_nat_le` and `zeroBounded` used `max` without binding
+  it, so Lean resolved it to the global `max` function rather than a `Nat`.
+  Both now bind `{max : Nat}`; the statements are unchanged. Checked on
+  2026-11-30 (session): `#print axioms` gives `propext` for `map_id` and
+  `map_comp` (from `simp`) and no axioms for the other two.
+* `scripts/proof-check.sh`: the Agda leg failed under a non-UTF-8 locale
+  (POSIX, the default in many containers) with a code-page error that is
+  not a proof failure. It now runs Agda with `LC_ALL=C.UTF-8` unless the
+  caller's locale is already UTF-8, in pure bash. The PROOF-POLICY §2.1
+  flags are unchanged. `tests/proof_check_test.sh` gains a case for both
+  paths.
+* `tests/aspect_tests.sh` failed on `main`: its escape-hatch grep matched
+  prose (`verification/proofs/README.adoc`) and a `NO Admitted allowed`
+  comment. It now runs the comment-aware scan of `scripts/proof-check.sh`
+  over `src/` and `verification/`, which also covers every language's own
+  hatches (`postulate`, `TERMINATING`, `believe_me`, ...). A planted
+  `sorry` still fails it.
+
 * `.github/workflows/mirror.yml`: the Radicle mirror is split into `build-radicle` (runs `cargo install radicle-cli`, no secrets, uploads the `rad` binary) and `mirror-radicle` (downloads it, holds `RADICLE_KEY`). No job now holds a secret next to fetched code, which is what Hypatia RE001 flags. Uses `actions/upload-artifact` and `actions/download-artifact`, already recorded in `actions.lock`. On a runner (`main`, a24d0a1, 2026-11-14) the build, the artifact round trip and the `PATH` step passed; the mirror step stopped at the missing `RADICLE_KEY` secret, so a real `rad sync` is still unproven.
 
 * `.claude/signing/cert-signing.sh request` could exit (no CA key listed in
