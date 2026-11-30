@@ -22,7 +22,7 @@ record SafePtr where
 ||| Proof that SafePtr can never hold a null (zero) value.
 ||| This is enforced by the `So` constraint in the record.
 export
-safePtrNeverNull : (sp : SafePtr) -> So (sp.ptr /= 0)
+0 safePtrNeverNull : (sp : SafePtr) -> So (sp.ptr /= 0)
 safePtrNeverNull sp = sp.nonNull
 
 ||| Wrap a raw pointer with a runtime null check.
@@ -46,7 +46,14 @@ record Handle (tag : String) where
   constructor MkHandle
   safePtr : SafePtr
 
+||| Any two witnesses of the same `So` are equal: `So` has one constructor.
+soUnique : (x, y : So b) -> x = y
+soUnique Oh Oh = Refl
+
 ||| Proof that two handles with equal pointers are equal.
+||| The erased non-null witnesses are equal too, by `soUnique`.
 export
 handlePtrEq : (h1, h2 : Handle tag) -> h1.safePtr.ptr = h2.safePtr.ptr -> h1 = h2
-handlePtrEq (MkHandle (MkSafePtr p)) (MkHandle (MkSafePtr p)) Refl = Refl
+handlePtrEq (MkHandle (MkSafePtr p {nonNull = n1})) (MkHandle (MkSafePtr q {nonNull = n2})) prf =
+  case prf of
+    Refl => rewrite soUnique n1 n2 in Refl

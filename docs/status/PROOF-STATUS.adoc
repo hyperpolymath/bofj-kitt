@@ -13,10 +13,15 @@ Mathesis derives grades from receipts and never assigns them.
 == Summary
 
 bofj-kitt has *no first-party proof obligations*. It is shell scripts,
-manifests and configuration, with no ABI, no FFI, no typed API and no
-theory content, so the PROOF-POLICY §1 mapping assigns it nothing to
-prove. The behaviour of its scripts is covered by the tests in `tests/`,
-which are test evidence, not proofs.
+manifests, configuration and one internal Rust tool (the `provers` engine
+under `tools/proof-toolchain/provers`, 1,756 lines, no `unsafe`), with no
+ABI, no FFI, no published typed API and no theory content, so the
+PROOF-POLICY §1 mapping assigns it nothing to prove. The repository makes
+no formal claim about the `provers` engine: it is `TESTED` by 17 unit
+tests, and the Rust lanes (Creusot, Verus) did not run (no fixed pin).
+Kani has no target, since there is no `unsafe`. The behaviour of the
+scripts is covered by the tests in `tests/`, which are test evidence, not
+proofs.
 
 Three kinds of proof-shaped files live here, and none of them is an
 obligation of this repository:
@@ -43,33 +48,38 @@ These files come from the RSR template and prove nothing about this
 repository. Mathesis's census sets them aside as template boilerplate. They
 are kept so the template's proof gates have something to check.
 
-The results below were taken in an agent session on 2026-11-09 with
-`scripts/proof-check.sh`. They are not CI receipts: no workflow runs these
-checks, and no source commit is pinned to them.
+The results below were taken in an agent session on 2026-11-30 with
+`scripts/proof-check.sh all`, using checkers installed in the session from
+the repository's own pins (`agda-bin` 2.6.3-1build1 with `agda-stdlib`
+1.7.3, `coq` 8.18.0, the Lean 4.13.0 release asset checked against its
+pinned SHA-256, and Idris2 built from its `v0.8.0` tag, commit
+`15a3e4e7`). They are not CI receipts: no workflow runs these checks, and
+no source commit is pinned to them. Denominator: 10 proof sources; 9
+checked, 1 not run.
 
 [cols="2,2,3", options="header"]
 |===
-|File |Checker |Result (2026-11-09, session)
+|File |Checker |Result (2026-11-30, session)
 
 |`agda/Properties.agda`
 |Agda 2.6.3, standard library 1.7.3, `--safe --without-K --cubical-compatible`
-|Checked.
+|Checked. On `main` the leg failed under a POSIX locale (an encoding error, not a proof error); the runner now uses a UTF-8 locale.
 
 |`coq/TypeSafety.v`
 |Coq 8.18.0
 |Checked. `Print Assumptions type_soundness`: closed under the global context.
 
 |`lean4/ApiTypes.lean`
-|Lean 4
-|Not run: no Lean toolchain available in the session.
+|Lean 4.13.0
+|Checked after a fix: two declarations used an unbound `max`, which Lean read as the global function. `#print axioms`: `propext` for `map_id` and `map_comp`; none for `bounded_nat_le` and `zeroBounded`.
 
-|`idris2/Types.idr`, `idris2/ABI/*.idr`
-|Idris2
-|Not run: no Idris2 toolchain available in the session.
+|`idris2/Types.idr`, `idris2/ABI/*.idr` (6 files)
+|Idris2 0.8.0
+|All 6 checked after fixes. On `main`, 5 of 6 failed: missing `Data.Nat` imports; `lteRefl` no longer exists; `FieldAligned` and `sizeAligned` asserted a non-zero witness for an arbitrary alignment (ill-typed; the witness is now carried in the type, so the statements say the alignment is non-zero); `boundedLeMax` and `safePtrNeverNull` returned erased fields at run time (now erased proofs); `handlePtrEq` used a non-linear pattern and ignored the erased `So` witnesses (now proved with `soUnique`). Every file is `%default total`.
 
 |`tlaplus/StateMachine.tla`
 |TLC
-|Not checked by any recipe. A TLC run would be `TESTED`, with its bounds (§4).
+|Not run: TLC has no fixed pin (`resolve-stable`). A TLC run would be `TESTED`, with its bounds (§4).
 |===
 
 The escape-hatch scan (`just proof-scan-dangerous`) passes on all of them.
@@ -165,4 +175,5 @@ not a registered Agda library, set `AGDA_STDLIB` to its source directory.
 
 |2026-04-04 |Initial proof status tracking |Template
 |2026-11-09 |Rewritten for PROOF-POLICY §5 and §8. Template obligations withdrawn (no ABI, FFI or typed API here). Session results and the fixture and owned-elsewhere tables added. |Claude Code
+|2026-11-30 |Template proof results retaken with pinned Agda, Coq, Lean and Idris2; Lean and 5 Idris2 template files repaired; summary names the Rust `provers` engine. |Claude Code
 |===
