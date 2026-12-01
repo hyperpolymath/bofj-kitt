@@ -9,8 +9,11 @@ schema = "proven/manifest/v1"
 # umbrella's recipe/convention lookup.
 
 # Offline shell tests (stub curl, ldd, provers and a scratch HOME; no network).
+# Each script is one test and prints one TAP line, `ok N - <script>`, after it
+# passes, so the umbrella's zero-test parser counts what ran. A failing script
+# stops the run before its line. The plan line comes last (TAP allows it).
 [categories.unit.shell]
-command = "for t in tests/*_test.sh tests/workflows/*_test.sh; do bash \"$t\" || exit 1; done"
+command = "n=0; for t in tests/*_test.sh tests/workflows/*_test.sh; do [ -e \"$t\" ] || continue; bash \"$t\" || exit 1; n=$((n + 1)); echo \"ok $n - $t\"; done; echo \"1..$n\""
 
 [categories.unit.rust]
 command = "cd tools/proof-toolchain/provers && cargo test"
@@ -41,5 +44,5 @@ reason = "verification/proofs/coq (.v) is checked by scripts/proof-check.sh with
 [languages.ignore.lean]
 reason = "verification/proofs/lean4 is checked by scripts/proof-check.sh with the prover installed, not by this gate; no runner in release 0.1"
 
-[languages.ignore.tlaplus]
+[languages.ignore.tla]
 reason = "verification/proofs/tlaplus is a model spec; no runner in release 0.1"

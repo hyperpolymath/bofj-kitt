@@ -25,7 +25,9 @@ for tool in agda coqc lean idris2; do
 #!/bin/sh
 [ "\$1" = --version ] && { echo "$tool stub 0"; exit 0; }
 echo "\$*" >> "$work/$tool.args"
+echo "\${LC_ALL:-}" >> "$work/$tool.locale"
 [ "\${STUB_FAIL:-}" = "$tool" ] && exit 1
+[ "\${STUB_SORRY:-}" = "$tool" ] && echo "X.lean:1:8: warning: declaration uses 'sorry'"
 : > built-artefact
 exit 0
 SH
@@ -62,6 +64,22 @@ grep -q -- '--no-libraries -i . -i /opt/stdlib Properties.agda' "$work/agda.args
 (cd "$work" && AGDA_STDLIB=lib/stdlib run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda)
 grep -q -- "-i $work/lib/stdlib Properties.agda" "$work/agda.args" ||
     fail "relative AGDA_STDLIB not made absolute: $(cat "$work/agda.args")"
+
+# Agda decodes its Unicode sources through the locale. Under a non-UTF-8
+# locale the leg runs Agda with LC_ALL=C.UTF-8 (and no `env` or `locale`
+# binary, neither of which is on this PATH); a UTF-8 locale is kept as given.
+: > "$work/agda.locale"
+LC_ALL= LC_CTYPE= LANG= run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda
+[ "$(sort -u "$work/agda.locale")" = "C.UTF-8" ] ||
+    fail "agda not run under a UTF-8 locale from POSIX: $(cat "$work/agda.locale")"
+: > "$work/agda.locale"
+LC_ALL= LC_CTYPE= LANG=en_GB.UTF-8 run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda
+[ "$(sort -u "$work/agda.locale")" = "en_GB.UTF-8" ] ||
+    fail "a UTF-8 caller locale was not kept: $(cat "$work/agda.locale")"
+
+# Lean exits 0 on a `sorry` and only warns; the leg fails on that diagnostic.
+STUB_SORRY=lean run 1 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" lean4
+grep -q '^lean4   FAIL' "$work/out" || fail "lean sorry warning not reported as a failure"
 
 # A missing checker is UNAVAILABLE with exit 3, never a pass.
 rm "$work/stubs/lean"
@@ -110,6 +128,26 @@ scan_expect 1 lean4/D.lean "def s := \"a\\\"b\" theorem t : True := by sorry"
 scan_expect 1 coq/C.v "Check (f'\"'\"). Lemma bad : False. Admitted."
 scan_expect 1 lean4/D.lean "def f' := \"'\" theorem t : True := by sorry"
 scan_expect 1 agda/A.agda "f α' = \"'\" ; postulate p : Set"
+# A removed comment leaves a space, so the words around it stay apart.
+scan_expect 1 lean4/D.lean 'def unchecked : Nat := id/- gap -/sorry'
+# An interpolated term inside a string is code (Lean `{...}`, Idris2 `\{...}`);
+# the string text around it is not.
+scan_expect 1 lean4/D.lean 'def unchecked : String := s!"{(sorry : Nat)}"'
+scan_expect 0 lean4/D.lean 'def s := s!"no sorry here {1 + 1} or here"'
+# Only s!, m! and f! strings interpolate in Lean: braces in a plain string
+# are text.
+scan_expect 0 lean4/D.lean 'def note := "{sorry}"'
+scan_expect 1 lean4/D.lean 'def msg := m!"{(sorry : Nat)}"'
+scan_expect 1 idris2/B.idr 'f = "a \{believe_me x} b"'
+scan_expect 0 idris2/B.idr 'f = "believe_me \{show 1} text"'
+# A string that spans lines (Lean, Coq) stays a string on the next line, so a
+# comment opener inside it does not hide the code after it.
+scan_expect 1 lean4/D.lean 'def s : String := "first
+/- not a comment"
+theorem t : 1 = 2 := by sorry'
+scan_expect 1 coq/C.v 'Definition s := "a
+(* not a comment".
+Lemma l : False. Admitted.'
 # In Agda, `--` straight after an ellipsis opens a comment.
 scan_expect 0 agda/A.agda 'f x ...-- postulate is only a word here'
 # In Agda, `--` inside an identifier does not start a comment.

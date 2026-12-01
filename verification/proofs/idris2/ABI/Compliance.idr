@@ -7,6 +7,7 @@
 
 module ABI.Compliance
 
+import Data.Nat
 import ABI.Layout
 import ABI.Platform
 
@@ -27,15 +28,15 @@ data AllFieldsInBounds : (size : Nat) -> List StructField -> Type where
 ||| A struct layout is C ABI compliant when:
 ||| 1. All fields are aligned to their natural alignment
 ||| 2. All fields are within bounds of the struct size
-||| 3. The struct size is a multiple of the struct alignment
+||| 3. The struct alignment is non-zero and the struct size is a multiple of it
 public export
 record CABICompliant (layout : StructLayout) where
   constructor MkCompliant
   fieldsAligned  : AllFieldsAligned (layoutFields layout)
   fieldsInBounds : AllFieldsInBounds (layoutSize layout) (layoutFields layout)
-  sizeAligned    : modNatNZ (layoutSize layout) (layoutAlignment layout) SIsNonZero = 0
+  sizeAligned    : (nz : IsSucc (layoutAlignment layout) ** modNatNZ (layoutSize layout) (layoutAlignment layout) nz = 0)
 
 ||| An empty struct is trivially compliant (size=1, alignment=1).
 export
 emptyStructCompliant : CABICompliant (MkLayout "empty" [] 1 1)
-emptyStructCompliant = MkCompliant AFANil AFBNil Refl
+emptyStructCompliant = MkCompliant AFANil AFBNil (ItIsSucc ** Refl)
