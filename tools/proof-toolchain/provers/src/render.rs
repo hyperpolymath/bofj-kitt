@@ -22,37 +22,30 @@ fn s<'a>(v: &'a Value, k: &str, ctx: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("{ctx}: missing string field '{k}'"))
 }
 
+// The four checks below are thin wrappers over provers-core (core/), whose
+// contracts are proven in Creusot and Verus; see core/src/lib.rs.
+
 /// Single-quote for bash; the manifest never needs a quote inside a value.
 fn q(v: &str, ctx: &str) -> Result<String, String> {
-    if v.contains('\'') || v.contains('\n') {
-        return Err(format!("{ctx}: value contains a quote or newline: {v}"));
+    match provers_core::sh_quote(v.as_bytes()) {
+        // A UTF-8 value between two ASCII quotes is still UTF-8.
+        Some(out) => String::from_utf8(out).map_err(|_| format!("{ctx}: quoting broke UTF-8: {v}")),
+        None => Err(format!("{ctx}: value contains a quote or newline: {v}")),
     }
-    Ok(format!("'{v}'"))
 }
 
 fn is_hex64(v: &str) -> bool {
-    v.len() == 64
-        && v.bytes()
-            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    provers_core::is_hex64(v.as_bytes())
 }
 
 fn is_hostname(h: &str) -> bool {
-    !h.is_empty()
-        && h.len() <= 253
-        && h.contains('.')
-        && h.split('.').all(|l| {
-            !l.is_empty()
-                && l.len() <= 63
-                && !l.starts_with('-')
-                && !l.ends_with('-')
-                && l.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        })
-        && !h.split('.').all(|l| l.bytes().all(|b| b.is_ascii_digit()))
+    provers_core::is_hostname(h.as_bytes())
 }
 
 fn url_host(url: &str) -> Option<&str> {
-    url.strip_prefix("https://")?.split(['/', ':', '?']).next()
+    // The end is proven to lie in 8..=len after an ASCII prefix and before an
+    // ASCII byte, so both ends are character boundaries.
+    provers_core::url_host_end(url.as_bytes()).and_then(|e| url.get(8..e))
 }
 
 const PRELUDE: &str = r#"set -u
@@ -90,6 +83,14 @@ asset() { # id format(tar.gz|tar.zst|tar.gz-tree|bin) dest url sha256 [member, t
   else case "$fmt" in tar.zst|tar.gz-tree) rm -rf "$dest" ;; *) ;; esac
     rep "$id" FAILED "unpack $fmt to $dest"; fi
   rm -rf "$t"; }
+note_block() { # id file marker line...: append a marked block once; never rewrite the file
+  local id="$1" f="$2" m="$3" b e; shift 3; b="<!-- $m begin -->"; e="<!-- $m end -->"
+  if grep -qsFx "$b" "$f"; then
+    if grep -qsFx "$e" "$f"; then rep "$id" PRESENT "$m block in $f"
+    else rep "$id" FAILED "incomplete $m block in $f (no end marker): remove it and rerun"; fi
+  elif mkdir -p "$(dirname "$f")" && printf '\n%s\n%s\n%s\n' "$b" "$(printf '%s\n' "$@")" "$e" >> "$f"; then
+    rep "$id" INSTALLED "$m block in $f"
+  else rep "$id" FAILED "write $f"; fi; }
 apt-get update -q >/dev/null 2>&1 || rep apt-index FAILED "apt-get update"
 "#;
 
@@ -160,6 +161,42 @@ fn setup_script(class: &str, r: &Value, manifest_sha: &str) -> Result<String, St
                     line.push_str(&format!(" {}", q(s(item, "member", &ctx)?, &ctx)?));
                 } else if !matches!(format, "tar.zst" | "tar.gz-tree" | "bin") {
                     return Err(format!("{ctx}: unsupported format {format}"));
+                }
+                out.push_str(&line);
+                out.push('\n');
+            }
+            "note" => {
+                // A marked block appended to a file, once: never a rewrite.
+                let file = s(item, "file", &ctx)?;
+                if !file.starts_with('/') || file.contains("..") {
+                    return Err(format!("{ctx}: file must be an absolute path without '..'"));
+                }
+                let marker = s(item, "marker", &ctx)?;
+                if marker.is_empty()
+                    || !marker
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                {
+                    return Err(format!(
+                        "{ctx}: marker must be lowercase letters, digits and '-'"
+                    ));
+                }
+                let lines = item["lines"]
+                    .as_array()
+                    .filter(|l| !l.is_empty() && l.len() <= 8)
+                    .ok_or(format!("{ctx}: 'lines' must list 1 to 8 strings"))?;
+                let mut line = format!(
+                    "note_block {} {} {}",
+                    q(id, &ctx)?,
+                    q(file, &ctx)?,
+                    q(marker, &ctx)?
+                );
+                for l in lines {
+                    let text = l
+                        .as_str()
+                        .filter(|t| !t.is_empty())
+                        .ok_or(format!("{ctx}: every line must be a non-empty string"))?;
+                    line.push_str(&format!(" \\\n  {}", q(text, &ctx)?));
                 }
                 out.push_str(&line);
                 out.push('\n');
@@ -455,6 +492,33 @@ mod tests {
         let mut bad = r.clone();
         bad["setup"][0]["format"] = "zip".into();
         assert!(setup_script("t", &bad, "m").is_err());
+    }
+
+    #[test]
+    fn note_item_renders_a_marked_block_call() {
+        let item = serde_json::json!({"id": "rules", "via": "note", "file": "/root/.claude/CLAUDE.md", "marker": "estate-rules", "lines": ["one", "two"]});
+        let r = serde_json::json!({"setup": [item], "allowed-hosts": []});
+        let out = setup_script("t", &r, "m").unwrap();
+        assert!(out.contains(
+            "note_block 'rules' '/root/.claude/CLAUDE.md' 'estate-rules' \\\n  'one' \\\n  'two'\n"
+        ));
+        for (key, bad) in [
+            ("file", serde_json::json!("relative/CLAUDE.md")),
+            ("file", serde_json::json!("/root/../etc/passwd")),
+            ("marker", serde_json::json!("Has Space")),
+            ("marker", serde_json::json!("")),
+            ("lines", serde_json::json!([])),
+            ("lines", serde_json::json!([""])),
+            ("lines", serde_json::json!(["it's"])),
+            (
+                "lines",
+                serde_json::json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]),
+            ),
+        ] {
+            let mut v = r.clone();
+            v["setup"][0][key] = bad.clone();
+            assert!(setup_script("t", &v, "m").is_err(), "accepted {key}={bad}");
+        }
     }
 
     #[test]

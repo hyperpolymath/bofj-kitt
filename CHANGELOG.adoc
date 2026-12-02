@@ -10,6 +10,53 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Fixed
 
+* `verification/proofs/lean4/ApiTypes.lean` did not check under Lean 4.13.0
+  (6 errors). `bounded_nat_le` and `zeroBounded` used `max` without binding
+  it, so Lean resolved it to the global `max` function rather than a `Nat`.
+  Both now bind `{max : Nat}`; the statements are unchanged. Checked on
+  2026-11-30 (session): `#print axioms` gives `propext` for `map_id` and
+  `map_comp` (from `simp`) and no axioms for the other two.
+* 5 of the 6 Idris2 template files under `verification/proofs/idris2/`
+  did not check under Idris2 0.8.0. Fixed without any escape hatch (every
+  file stays `%default total`): `Data.Nat` imports added; `lteRefl`, which
+  no longer exists, replaced by constructors; `FieldAligned` and
+  `CABICompliant.sizeAligned` claimed a non-zero witness for an arbitrary
+  alignment, which is ill-typed, and now carry the witness, so they also
+  state that the alignment is non-zero; `boundedLeMax` and
+  `safePtrNeverNull` returned erased fields at run time and are now erased
+  proofs; `handlePtrEq` used a non-linear pattern and is now proved, with
+  `soUnique` showing that the erased `So` witnesses are equal. Checked on
+  2026-11-30 (session, Idris2 built from tag `v0.8.0`).
+* `scripts/proof-check.sh`: the Agda leg failed under a non-UTF-8 locale
+  (POSIX, the default in many containers) with a code-page error that is
+  not a proof failure. It now runs Agda with `LC_ALL=C.UTF-8` unless the
+  caller's locale is already UTF-8, in pure bash. The PROOF-POLICY §2.1
+  flags are unchanged. `tests/proof_check_test.sh` gains a case for both
+  paths.
+* The escape-hatch scan in `scripts/proof-check.sh` let 5 shapes of escape
+  hatch through (found by review on #146): a block comment between two
+  words (`id/- gap -/sorry` read as `idsorry`); a term interpolated in a
+  string (Lean `s!"{(sorry : Nat)}"`, Idris2 `"\{believe_me x}"`); and a
+  comment opener inside a string spanning lines (Lean, Coq), which hid the
+  code after it. A removed comment now leaves a space, interpolated terms
+  are scanned as code (in Lean only inside `s!`, `m!` and `f!` strings, the
+  ones that interpolate; Idris2 interpolates `\{` in every string), and
+  Lean and Coq string state carries across lines. Plain string text,
+  braces included, is still ignored. Each case is in
+  `tests/proof_check_test.sh`; `main`'s script misses all 5.
+* The Lean leg passed a file that uses `sorry`: Lean exits 0 and only warns.
+  The leg now fails a file whose Lean output contains
+  `declaration uses 'sorry'`, so Lean's own diagnostic backs the lexical
+  scan. `tests/proof_check_test.sh` covers it with a stub.
+* `tests/aspect_tests.sh` failed on `main`: its escape-hatch grep matched
+  prose (`verification/proofs/README.adoc`) and a `NO Admitted allowed`
+  comment. It now runs the comment-aware scan of `scripts/proof-check.sh`
+  over `src/` and `verification/`, which also covers every language's own
+  hatches (`postulate`, `TERMINATING`, `believe_me`, ...). A planted
+  `sorry` still fails it.
+
+* `.github/workflows/mirror.yml`: the Radicle mirror is split into `build-radicle` (runs `cargo install radicle-cli`, no secrets, uploads the `rad` binary) and `mirror-radicle` (downloads it, holds `RADICLE_KEY`). No job now holds a secret next to fetched code, which is what Hypatia RE001 flags. Uses `actions/upload-artifact` and `actions/download-artifact`, already recorded in `actions.lock`. On a runner (`main`, a24d0a1, 2026-11-14) the build, the artifact round trip and the `PATH` step passed; the mirror step stopped at the missing `RADICLE_KEY` secret, so a real `rad sync` is still unproven.
+
 * `.claude/signing/cert-signing.sh request` could exit (no CA key listed in
   `trusted-cas.pub`, or no signing identity) before it set the fail-closed
   git settings, leaving git on whatever signing configuration it already
@@ -24,6 +71,17 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Added
 
+* The rendered agent-session setup script's first item, `standing-rules`
+  (`via: "note"`, new `note_block` helper), appends a marked block to
+  `/root/.claude/CLAUDE.md` pointing every new session at the estate
+  standing rules and the ask-by-selector rule. It appends only, once, and
+  keeps any existing text. The URL is final (confirmed by the hub on
+  2026-11-19) but resolves only once standards#1677 merges.
+  `tests/setup_script_test.sh` covers new file, rerun, existing
+  file, unwritable path, an incomplete block (reported FAILED, file left
+  untouched) and the rendered line (it fails if the helper
+  overwrites). A new `render.rs` unit test covers the item's validation. The
+  setup script is now 86 lines (limit 100); the owner pastes it to apply.
 * Documentation corrected after the short-lived signing certificates landed
   (#120; documentation only). The proposal, the roadmap, `EXPLAINME.adoc`
   and `CLAUDE.md` said the `cert` signing mode was not built. It is built
