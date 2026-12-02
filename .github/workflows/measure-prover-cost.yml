@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: MPL-2.0
+# EXPERIMENT (throwaway; do not merge): measure what running
+# scripts/proof-check.sh in CI would cost. Each job installs one prover cold
+# from the same pins as tools/environments/rendered/agent-session/setup.sh,
+# times the install and the check separately, and writes both to the job
+# summary. The result decides how a real proof-check workflow is built.
+name: Measure prover cost (experiment)
+
+on:
+  push:
+    branches: [ci/measure-prover-cost]
+  pull_request:
+    branches: [main]
+    paths: [.github/workflows/measure-prover-cost.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  leg:
+    name: ${{ matrix.leg }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [agda, coq, lean4, idris2]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned prover (timed)
+        env:
+          LEG: ${{ matrix.leg }}
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          sudo apt-get update -q
+          case "$LEG" in
+            agda)
+              sudo apt-get install -y -q --no-install-recommends agda-bin=2.6.3-1build1 agda-stdlib
+              dpkg-query -W agda-bin agda-stdlib ;;
+            coq)
+              sudo apt-get install -y -q --no-install-recommends coq=8.18.0+dfsg-1build2
+              dpkg-query -W coq ;;
+            lean4)
+              sudo apt-get install -y -q --no-install-recommends zstd
+              d="$HOME/lean-4.13.0"; mkdir -p "$d"
+              curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
+                https://github.com/leanprover/lean4/releases/download/v4.13.0/lean-4.13.0-linux.tar.zst
+              echo "44ceeac7ee4c98d177bfb4a3e5c210555c87e75b08807b68d523237fe4f09997  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c
+              tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$d" --strip-components=1
+              echo "$d/bin" >> "$GITHUB_PATH" ;;
+            idris2)
+              sudo apt-get install -y -q --no-install-recommends chezscheme libgmp-dev
+              git clone -q --depth 1 --branch v0.8.0 https://github.com/idris-lang/Idris2.git "$RUNNER_TEMP/idris2"
+              test "$(git -C "$RUNNER_TEMP/idris2" rev-parse HEAD)" = 15a3e4e70843f7a34100f6470c04b791330788df
+              make -C "$RUNNER_TEMP/idris2" bootstrap SCHEME=chezscheme PREFIX="$HOME/idris2" > "$RUNNER_TEMP/idris2-build.log" 2>&1
+              make -C "$RUNNER_TEMP/idris2" install PREFIX="$HOME/idris2" >> "$RUNNER_TEMP/idris2-build.log" 2>&1
+              echo "$HOME/idris2/bin" >> "$GITHUB_PATH"
+              du -sh "$HOME/idris2" ;;
+          esac
+          echo "INSTALL_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+
+      - name: Run the proof-check leg (timed)
+        env:
+          LEG: ${{ matrix.leg }}
+        run: |
+          set -uo pipefail
+          t0=$(date +%s)
+          if [ "$LEG" = agda ]; then export AGDA_STDLIB=/usr/share/agda-stdlib; fi
+          rc=0; ./scripts/proof-check.sh "$LEG" scan || rc=$?
+          secs=$(( $(date +%s) - t0 ))
+          {
+            echo "### $LEG"
+            echo ""
+            echo "| install (s) | check (s) | proof-check exit |"
+            echo "| --- | --- | --- |"
+            echo "| $INSTALL_SECS | $secs | $rc |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
