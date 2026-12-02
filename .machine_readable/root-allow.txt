@@ -19,6 +19,7 @@ EXPLAINME.adoc
 ARCHITECTURE.adoc          # Repository layout required by the Central Estate Required Files gate.
 MAINTAINERS                # Conventional owner record required by the Central Estate audit.
 0-AI-MANIFEST.a2ml         # thin pointer to .machine_readable/0.1-AI-MANIFEST.a2ml
+CLAUDE.md                  # Claude Code reads project rules from the repository root; the owner-question rule (#119) and the environment-tooling rules for agents
 LICENSE
 LICENSES/                  # REUSE-convention license texts (MPL-2.0, CC-BY-SA-4.0)
 CHANGELOG.md
@@ -35,6 +36,7 @@ coordination.k9            # repo-local session binding (template-mandated)
 # ─── Conventional dotfiles (tool-required at root) ───────────────────────────
 .editorconfig
 .envrc
+.proven.toml             # proven umbrella gate manifest (schema proven/manifest/v1); must sit at the repo root
 .gitattributes
 .gitignore
 .tool-versions
