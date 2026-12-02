@@ -8,14 +8,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 check="$repo_root/scripts/proof-check.sh"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT  # the read-only stdlib case
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # Only the utilities the script needs, so provers installed on this machine
 # cannot answer for the stubs.
 mkdir -p "$work/sysbin" "$work/stubs"
-for tool in bash sed awk grep find sort cp mktemp rm head tail cat; do
+for tool in bash sed awk grep find sort cp mktemp rm head tail cat chmod; do
     ln -s "$(command -v "$tool")" "$work/sysbin/$tool"
 done
 
