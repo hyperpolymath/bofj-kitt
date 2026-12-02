@@ -191,31 +191,30 @@ fn read_setup_report(path: &Path) -> Value {
     json!({"present": true, "items": items})
 }
 
-/// Running totals of statuses, which also decide doctor's exit code.
-#[derive(Default)]
-struct Tally {
-    present: u32,
-    drift: u32,
-    unavailable: u32,
+/// Running totals of statuses, which also decide doctor's exit code. The
+/// counting and the exit mapping are provers-core's, proven in Creusot and
+/// Verus (core/src/lib.rs): only the exact word PRESENT is present, an
+/// unknown status is unavailable, and the exit code is 1 on any drift, else
+/// 3 on anything unavailable, else 0.
+struct Tally(provers_core::Tally);
+
+impl Default for Tally {
+    fn default() -> Self {
+        Tally(provers_core::Tally {
+            present: 0,
+            drift: 0,
+            unavailable: 0,
+        })
+    }
 }
 
 impl Tally {
     fn count(&mut self, status: &str) {
-        match status {
-            "PRESENT" => self.present += 1,
-            "DRIFT" => self.drift += 1,
-            _ => self.unavailable += 1,
-        }
+        self.0.count(status.as_bytes());
     }
 
     fn exit_code(&self) -> i32 {
-        if self.drift > 0 {
-            1
-        } else if self.unavailable > 0 {
-            3
-        } else {
-            0
-        }
+        self.0.exit_code()
     }
 }
 
@@ -476,7 +475,7 @@ pub fn record(ctx: &Ctx, o: &Opts) -> Result<(Value, i32), String> {
         },
         "lock": lock_info,
         "setup": read_setup_report(&o.setup_report),
-        "summary": {"present": tally.present, "drift": tally.drift, "unavailable": tally.unavailable},
+        "summary": {"present": tally.0.present, "drift": tally.0.drift, "unavailable": tally.0.unavailable},
         "tools": tools,
         "environment_tools": env_tools,
     });

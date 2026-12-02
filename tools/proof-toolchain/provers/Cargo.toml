@@ -16,6 +16,10 @@ description = "Environment capability record (doctor) and rendered environment s
 ijson-jcs = { git = "https://github.com/hyperpolymath/ijson-jcs", rev = "1735d68768920f6f59667c9ba2c84769d8d45336" }
 serde_json = "1"
 sha2 = "0.10"
+provers-core = { path = "core" }
+
+[workspace]
+members = ["core"]
 
 [profile.release]
 strip = true
