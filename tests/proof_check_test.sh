@@ -65,6 +65,26 @@ grep -q -- '--no-libraries -i . -i /opt/stdlib Properties.agda' "$work/agda.args
 grep -q -- "-i $work/lib/stdlib Properties.agda" "$work/agda.args" ||
     fail "relative AGDA_STDLIB not made absolute: $(cat "$work/agda.args")"
 
+# A read-only stdlib (a system package, to a non-root CI user) is checked from
+# a scratch copy outside the proofs copy, so Agda can write its .agdai files;
+# a writable one is used in place. Root can always write, so the expectation
+# follows what this user can do. Either way the stdlib is left untouched.
+mkdir -p "$work/rostd/Data" && printf 'module Data.X where\n' > "$work/rostd/Data/X.agda"
+chmod -R a-w "$work/rostd"
+: > "$work/agda.args"
+AGDA_STDLIB="$work/rostd" run 0 "$work/stubs:$work/sysbin" --proofs-dir "$proofs" agda
+if { : > "$work/rostd/.w"; } 2>/dev/null; then
+    rm -f "$work/rostd/.w"
+    grep -q -- "-i $work/rostd Properties.agda" "$work/agda.args" ||
+        fail "a writable stdlib was not used in place: $(cat "$work/agda.args")"
+else
+    grep -q -- "\.stdlib Properties.agda" "$work/agda.args" ||
+        fail "a read-only stdlib was not copied: $(cat "$work/agda.args")"
+fi
+[ -z "$(find "$work/rostd" -name '.proof-check-w' -o -name '*.agdai')" ] ||
+    fail "the stdlib was written to"
+chmod -R u+w "$work/rostd"
+
 # Agda decodes its Unicode sources through the locale. Under a non-UTF-8
 # locale the leg runs Agda with LC_ALL=C.UTF-8 (and no `env` or `locale`
 # binary, neither of which is on this PATH); a UTF-8 locale is kept as given.
