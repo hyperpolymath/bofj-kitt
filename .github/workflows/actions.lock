@@ -36,6 +36,9 @@ workflows:
         - 'webfactory/ssh-agent@v0.10.0'
     '.github/workflows/openssf-compliance.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/proof-check.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/proven-lock-gate.yml':
         - 'actions/checkout@v7.0.1'
     '.github/workflows/proven.yml': []
