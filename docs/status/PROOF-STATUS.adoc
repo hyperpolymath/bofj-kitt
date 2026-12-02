@@ -89,6 +89,10 @@ How the evidence fits together:
 * *The proofs are not vacuous.* `scripts/rust-proof-check.sh mutants`
   plants 11 bugs, one at a time, in both copies; each one must make both
   provers fail.
+* *No LGPL code in the engine.* `creusot-std` (LGPL-2.1-or-later) and every
+  contract exist only under `cfg(creusot)`, which only Creusot sets, so an
+  ordinary build and the engine binary carry none of it (owner decision,
+  2026-12-02).
 * *Trusted base.* Creusot trusts its `creusot-std` specifications of the
   standard library (`Vec::push`, slice indexing), Why3, why3find and the
   solvers Alt-Ergo, Z3, CVC5 and CVC4. Verus trusts `vstd` and its bundled

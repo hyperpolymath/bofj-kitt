@@ -6,9 +6,10 @@
 //! the code the engine runs. Both files are reduced to their executable
 //! tokens and compared:
 //!
-//! * src/lib.rs loses its attributes (the Pearlite contracts, loop
-//!   invariants and variants), its `#[logic]` functions, `use` items and
-//!   `let x = snapshot!(...);` ghost bindings;
+//! * src/lib.rs loses its attributes (the `cfg_attr(creusot, ...)` Pearlite
+//!   contracts, loop invariants and variants), every item or statement
+//!   under `#[cfg(creusot)]` (logic functions, the creusot-std import,
+//!   snapshot bindings), and `use` items;
 //! * verus/lib.rs loses the `verus!` wrapper, `use` items, `spec` functions,
 //!   `requires`/`ensures`/`invariant`/`decreases` clauses, `proof { }`
 //!   blocks and `let ghost` bindings, and a named return `-> (r: T)` becomes
@@ -104,10 +105,17 @@ pub fn creusot_exec(src: &str) -> Vec<String> {
     while i < t.len() {
         if is(&t, i, "#") && (is(&t, i + 1, "[") || (is(&t, i + 1, "!") && is(&t, i + 2, "["))) {
             let open = if is(&t, i + 1, "[") { i + 1 } else { i + 2 };
+            let end = close(&t, open);
             if is(&t, open + 1, "logic") {
                 logic_next = true;
             }
-            i = close(&t, open);
+            // #[cfg(creusot)]: the item or statement after it is proof-only.
+            let cfg_creusot = is(&t, open + 1, "cfg")
+                && is(&t, open + 2, "(")
+                && is(&t, open + 3, "creusot")
+                && is(&t, open + 4, ")")
+                && end == open + 6;
+            i = if cfg_creusot { skip_item(&t, end) } else { end };
         } else if is(&t, i, "use") {
             i = skip_item(&t, i);
         } else if logic_next && (is(&t, i, "pub") || is(&t, i, "fn")) {

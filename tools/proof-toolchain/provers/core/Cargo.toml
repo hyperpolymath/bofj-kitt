@@ -3,8 +3,9 @@
 #
 # provers-core: the proven byte-level checks of the provers engine. Its
 # contracts are checked by Creusot (src/lib.rs) and Verus (verus/lib.rs); see
-# src/lib.rs. creusot-std's contract macros erase in an ordinary build, so the
-# engine compiles this on stable Rust with no proof tool installed.
+# src/lib.rs. The contracts and creusot-std exist only under
+# cfg(creusot), so the engine compiles this on stable Rust with no proof tool
+# and no creusot-std.
 [package]
 name = "provers-core"
 version = "0.1.0"
@@ -14,5 +15,11 @@ license = "MPL-2.0"
 publish = false
 description = "Proven quoting, validators, status mapping and KYAML lexing for the bofj-kitt provers engine"
 
-[dependencies]
+# Only Creusot builds with cfg(creusot): an ordinary build, and the engine
+# binary, carry no creusot-std (LGPL-2.1-or-later), by the owner's decision of
+# 2026-12-02. The contracts are cfg_attr(creusot, ...) attributes.
+[target.'cfg(creusot)'.dependencies]
 creusot-std = "=0.15.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(creusot)"] }
