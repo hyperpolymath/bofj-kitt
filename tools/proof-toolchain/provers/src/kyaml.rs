@@ -59,21 +59,9 @@ impl P<'_> {
         self.s.get(self.i).copied()
     }
 
+    /// Skip whitespace and `#` comments (provers-core, proven).
     fn ws(&mut self) {
-        while let Some(c) = self.peek() {
-            match c {
-                b' ' | b'\t' | b'\n' | b'\r' => self.i += 1,
-                b'#' => {
-                    while let Some(c) = self.peek() {
-                        if c == b'\n' {
-                            break;
-                        }
-                        self.i += 1;
-                    }
-                }
-                _ => break,
-            }
-        }
+        self.i = provers_core::skip_ws(self.s, self.i.min(self.s.len()));
     }
 
     fn expect(&mut self, c: u8) -> Result<(), Error> {
@@ -179,7 +167,7 @@ impl P<'_> {
         let digits = tok.strip_prefix('-').unwrap_or(tok);
         if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
             if let Ok(n) = tok.parse::<i64>() {
-                if n.unsigned_abs() < (1u64 << 53) {
+                if provers_core::ijson_int(n) {
                     return Ok(Value::Number(Number::from(n)));
                 }
             }
@@ -227,13 +215,12 @@ impl P<'_> {
         String::from_utf8(out).map_err(|_| self.err("string is not UTF-8"))
     }
 
+    /// Exactly four hex digits, no sign (provers-core, proven).
     fn hex4(&mut self) -> Result<u32, Error> {
-        let h = self
-            .s
-            .get(self.i..self.i + 4)
-            .ok_or_else(|| self.err("short \\u escape"))?;
-        let v = u32::from_str_radix(std::str::from_utf8(h).unwrap_or("x"), 16)
-            .map_err(|_| self.err("bad \\u escape"))?;
+        if self.s.len().saturating_sub(self.i) < 4 {
+            return Err(self.err("short \\u escape"));
+        }
+        let v = provers_core::hex4(self.s, self.i).ok_or_else(|| self.err("bad \\u escape"))?;
         self.i += 4;
         Ok(v)
     }
@@ -249,7 +236,9 @@ impl P<'_> {
             if !(0xDC00..0xE000).contains(&lo) {
                 return Err(self.err("lone surrogate"));
             }
-            let cp = 0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00);
+            // provers-core proves a pair is a supplementary-plane scalar value.
+            let cp =
+                provers_core::surrogate_pair(hi, lo).ok_or_else(|| self.err("lone surrogate"))?;
             return char::from_u32(cp).ok_or_else(|| self.err("bad code point"));
         }
         char::from_u32(hi).ok_or_else(|| self.err("lone surrogate"))
@@ -278,6 +267,7 @@ mod tests {
             "{a: 1.5}",              // floats are not in the subset
             "{a: \"x\\q\"}",         // unknown escape
             "{a: \"\\ud800\"}",      // lone surrogate
+            "{a: \"\\u+0af\"}",      // a signed \u escape
             "{a: 1} x",              // trailing content
             "a: 1",                  // block style
             "{a: 9007199254740992}", // beyond I-JSON integers

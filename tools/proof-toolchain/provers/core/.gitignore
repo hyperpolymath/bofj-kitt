@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# Output of `cargo creusot` when run here; scripts/rust-proof-check.sh runs it on a copy.
+verif/
+.why3find/
+why3find.json
+why3find.proofs
+_creusot_erasure/

@@ -22,37 +22,30 @@ fn s<'a>(v: &'a Value, k: &str, ctx: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("{ctx}: missing string field '{k}'"))
 }
 
+// The four checks below are thin wrappers over provers-core (core/), whose
+// contracts are proven in Creusot and Verus; see core/src/lib.rs.
+
 /// Single-quote for bash; the manifest never needs a quote inside a value.
 fn q(v: &str, ctx: &str) -> Result<String, String> {
-    if v.contains('\'') || v.contains('\n') {
-        return Err(format!("{ctx}: value contains a quote or newline: {v}"));
+    match provers_core::sh_quote(v.as_bytes()) {
+        // A UTF-8 value between two ASCII quotes is still UTF-8.
+        Some(out) => String::from_utf8(out).map_err(|_| format!("{ctx}: quoting broke UTF-8: {v}")),
+        None => Err(format!("{ctx}: value contains a quote or newline: {v}")),
     }
-    Ok(format!("'{v}'"))
 }
 
 fn is_hex64(v: &str) -> bool {
-    v.len() == 64
-        && v.bytes()
-            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    provers_core::is_hex64(v.as_bytes())
 }
 
 fn is_hostname(h: &str) -> bool {
-    !h.is_empty()
-        && h.len() <= 253
-        && h.contains('.')
-        && h.split('.').all(|l| {
-            !l.is_empty()
-                && l.len() <= 63
-                && !l.starts_with('-')
-                && !l.ends_with('-')
-                && l.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-        })
-        && !h.split('.').all(|l| l.bytes().all(|b| b.is_ascii_digit()))
+    provers_core::is_hostname(h.as_bytes())
 }
 
 fn url_host(url: &str) -> Option<&str> {
-    url.strip_prefix("https://")?.split(['/', ':', '?']).next()
+    // The end is proven to lie in 8..=len after an ASCII prefix and before an
+    // ASCII byte, so both ends are character boundaries.
+    provers_core::url_host_end(url.as_bytes()).and_then(|e| url.get(8..e))
 }
 
 const PRELUDE: &str = r#"set -u
