@@ -50,7 +50,7 @@ done
 [ -d "$proofs_dir" ] || { echo "proof-check: no proofs directory at $proofs_dir" >&2; exit 2; }
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$work.stdlib"' EXIT  # $work.stdlib: see the agda leg
 cp -RL "$proofs_dir/." "$work/"  # -L: a linked proof directory is copied, not left dangling
 
 failed=0
@@ -241,8 +241,22 @@ for leg in "${legs[@]}"; do
                 *) agda_lc=C.UTF-8 ;;
             esac
             if [ -n "${AGDA_STDLIB:-}" ]; then
+                # Agda writes .agdai interface files beside the library sources.
+                # A system stdlib (/usr/share/agda-stdlib) is read-only to a
+                # non-root user, as on a CI runner, and the check then fails
+                # with "permission denied", which is not a proof failure. A
+                # read-only stdlib is checked from a scratch copy, kept outside
+                # $work so the escape-hatch scan never reads the library.
+                agda_stdlib="$AGDA_STDLIB"
+                if [ -d "$agda_stdlib" ] && ! { : > "$agda_stdlib/.proof-check-w"; } 2>/dev/null; then
+                    cp -RL "$agda_stdlib/." "$work.stdlib/"
+                    chmod -R u+w "$work.stdlib"  # cp keeps the source's read-only modes
+                    agda_stdlib="$work.stdlib"
+                else
+                    rm -f "$agda_stdlib/.proof-check-w"
+                fi
                 LC_ALL="$agda_lc" run_files agda agda agda agda agda --safe --without-K --cubical-compatible \
-                    --no-libraries -i . -i "$AGDA_STDLIB"
+                    --no-libraries -i . -i "$agda_stdlib"
             else
                 LC_ALL="$agda_lc" run_files agda agda agda agda agda --safe --without-K --cubical-compatible
             fi ;;
