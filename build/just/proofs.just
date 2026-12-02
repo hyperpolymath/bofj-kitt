@@ -42,8 +42,8 @@ proof-scan-dangerous:
 proof-status:
     @sed -n '/^== Ledger/,/^== /p' docs/status/PROOF-STATUS.adoc | sed '$d'
 
-# Rust lane: prove the provers engine's core in Creusot and Verus, and check
-# that the Verus copy holds the shipped code (scripts/rust-proof-check.sh)
+# Rust lane: prove the provers engine's core in Creusot and Verus (one source,
+# two contract sets) and run its equivalence tests (scripts/rust-proof-check.sh)
 proof-rust:
     scripts/rust-proof-check.sh all
 

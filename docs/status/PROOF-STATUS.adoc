@@ -69,16 +69,18 @@ obligation of this repository:
 
 Denominator: 5 obligations; 4 `PROVEN`, 1 `TESTED`. The 12 executable
 functions of `provers-core` are proven in both provers: Creusot reports
-`Proved (14 files)`, Verus `24 verified, 0 errors`.
+`Proved (13 files)`, Verus `24 verified, 0 errors`.
 
 How the evidence fits together:
 
-* *One shipped source.* `core/src/lib.rs` is the code the engine runs, and
-  Creusot checks it directly. Verus reads only code inside `verus!`, so
-  `core/verus/lib.rs` repeats it with the same contracts in Verus syntax.
-  `core/tests/mirror.rs` fails if the executable code of the two differs
-  once the proof annotations are removed (it is checked to catch changed
-  code and to ignore changed contracts).
+* *One source, both provers.* `core/src/lib.rs` is the code the engine
+  runs, and both provers check it directly: it carries a Pearlite contract
+  set under `cfg(creusot)` and a Verus set (`verus_spec` attributes,
+  `proof!` blocks, `spec` functions) under `cfg(verus_keep_ghost)`. Each
+  cfg is set only by its own prover, so an ordinary build compiles the
+  plain Rust alone. There is no second copy of the code to keep in step;
+  only the specification functions are written twice, once in each spec
+  language, side by side (owner decision, 2026-12-02).
 * *The specifications say what the engine did.* `core/tests/equivalence.rs`
   compares the core with the engine code it replaced, exhaustively on small
   inputs (every hostname of up to 7 bytes over a 6-byte alphabet, every
@@ -87,8 +89,9 @@ How the evidence fits together:
   reader used `u32::from_str_radix`, which accepts a sign, so `\u+0af` was
   read as U+00AF. The core rejects it, and `kyaml.rs` has a test for it.
 * *The proofs are not vacuous.* `scripts/rust-proof-check.sh mutants`
-  plants 11 bugs, one at a time, in both copies; each one must make both
-  provers fail.
+  plants 11 bugs, one at a time, in the shared code; each one must make both
+  provers find an unproved goal (a build or tool failure does not count),
+  and the unmodified core must prove in both first.
 * *No LGPL code in the engine.* `creusot-std` (LGPL-2.1-or-later) and every
   contract exist only under `cfg(creusot)`, which only Creusot sets, so an
   ordinary build and the engine binary carry none of it (owner decision,
@@ -96,15 +99,14 @@ How the evidence fits together:
 * *Trusted base.* Creusot trusts its `creusot-std` specifications of the
   standard library (`Vec::push`, slice indexing), Why3, why3find and the
   solvers Alt-Ergo, Z3, CVC5 and CVC4. Verus trusts `vstd` and its bundled
-  Z3. The mirror check trusts its own tokenizer. Verus proves that every
+  Z3. Verus proves that every
   loop terminates (`decreases`); the Creusot proofs are of partial
   correctness, since the functions carry no termination contract there.
 
 "(session)": the results were taken in an agent session on 2026-12-02 with
 `scripts/rust-proof-check.sh all` and `mutants`, with Creusot 0.15.0 and
 Verus 0.2026.11.29.f823b28 (pins in the script). They are not CI receipts
-yet: no workflow runs the Rust provers. The mirror check and the
-equivalence tests do run in CI, as part of the engine's unit tests.
+yet: no workflow runs the Rust provers. The equivalence tests do run in CI, as part of the engine's unit tests.
 
 == Template proof files
 
@@ -218,7 +220,7 @@ records the installer must write when it lands.
 
 [source,bash]
 ----
-just proof-rust           # provers-core in Creusot and Verus, and the mirror check
+just proof-rust           # provers-core in Creusot and Verus, and its equivalence tests
 just proof-rust-mutants    # negative control: planted bugs must fail both provers
 just proof-check-all       # every leg, then the escape-hatch scan
 just proof-check-agda      # PROOF-POLICY §2.1 invocation

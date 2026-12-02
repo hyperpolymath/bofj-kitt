@@ -2,10 +2,9 @@
 # Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
 #
 # provers-core: the proven byte-level checks of the provers engine. Its
-# contracts are checked by Creusot (src/lib.rs) and Verus (verus/lib.rs); see
-# src/lib.rs. The contracts and creusot-std exist only under
-# cfg(creusot), so the engine compiles this on stable Rust with no proof tool
-# and no creusot-std.
+# contracts, all in src/lib.rs, are checked by Creusot (under cfg(creusot)) and
+# Verus (under cfg(verus_keep_ghost)); an ordinary build sees neither, so the
+# engine compiles this on stable Rust with no proof tool and no dependency.
 [package]
 name = "provers-core"
 version = "0.1.0"
@@ -22,4 +21,4 @@ description = "Proven quoting, validators, status mapping and KYAML lexing for t
 creusot-std = "=0.15.0"
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(creusot)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(creusot)", "cfg(verus_keep_ghost)"] }

@@ -30,7 +30,7 @@ case "$1 $2" in
   "creusot version") echo "cargo-creusot ${STUB_CREUSOT_VERSION:-0.15.0}"; exit 0 ;;
   "creusot ") [ "${STUB_FAIL:-}" = creusot ] && { echo "Error: 1 unproved file"; exit 1; }
               echo "Proved (14 files) ✔"; exit 0 ;;
-  "test --quiet") [ "${STUB_FAIL:-}" = mirror ] && exit 101; exit 0 ;;
+  "test --quiet") [ "${STUB_FAIL:-}" = equiv ] && exit 101; exit 0 ;;
 esac
 echo "stub cargo: unexpected $*" >&2; exit 9
 SH
@@ -59,14 +59,14 @@ has() { grep -q "$1" "$work/out" || { cat "$work/out" >&2; fail "no line matchin
 run 3 "$work/sysbin" all
 has '^creusot  UNAVAILABLE'
 has '^verus    UNAVAILABLE'
-has '^mirror   UNAVAILABLE'
+has '^equiv    UNAVAILABLE'
 grep -q PASS "$work/out" && fail "a missing prover was reported as a pass"
 
 # Pinned stubs that report success: all three legs pass.
 run 0 "$work/stubs:$work/sysbin" all
 has '^creusot  PASS'
 has '^verus    PASS'
-has '^mirror   PASS'
+has '^equiv    PASS'
 
 # Another version is DRIFT and fails the run.
 STUB_CREUSOT_VERSION=0.14.0 run 1 "$work/stubs:$work/sysbin" creusot
@@ -79,8 +79,8 @@ has '^creusot  DRIFT'
 STUB_VERUS_VERSION=0.2026.11.29.f823b28x run 1 "$work/stubs:$work/sysbin" verus
 has '^verus    DRIFT'
 
-# A failed proof or mirror check fails the run.
-for leg in creusot verus mirror; do
+# A failed proof or equivalence test fails the run.
+for leg in creusot verus equiv; do
     STUB_FAIL=$leg run 1 "$work/stubs:$work/sysbin" "$leg"
     has "^$leg *FAIL"
 done

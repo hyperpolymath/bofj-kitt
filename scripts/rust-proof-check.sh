@@ -4,20 +4,19 @@
 #
 # rust-proof-check.sh — check the proven core of the provers engine
 # (tools/proof-toolchain/provers/core) with both Rust provers of the
-# PROOF-POLICY Rust lane, Creusot and Verus, and check that the Verus copy
-# holds the shipped code.
+# PROOF-POLICY Rust lane, Creusot and Verus. Both read the same source,
+# src/lib.rs, which carries a Pearlite and a Verus contract set on one code.
 #
 #   rust-proof-check.sh LEG...
-#   LEG: creusot | verus | mirror | mutants | all
+#   LEG: creusot | verus | equiv | mutants | all
 #
 #   creusot  cargo creusot on src/lib.rs (Pearlite contracts; Why3 with
 #            Alt-Ergo, Z3, CVC5 and CVC4 through why3find)
-#   verus    verus on verus/lib.rs
-#   mirror   cargo test: the Verus copy has the same executable code as
-#            src/lib.rs, and the core behaves as the code it replaced
-#   mutants  negative control: each planted bug, applied to both copies,
-#            must make both provers fail (slow: about a minute per mutant)
-#   all      creusot verus mirror (not mutants)
+#   verus    verus on src/lib.rs (its verus_spec contracts)
+#   equiv    cargo test: the core behaves as the engine code it replaced
+#   mutants  negative control: each planted bug in the shared code must
+#            make both provers fail (slow: about a minute per mutant)
+#   all      creusot verus equiv (not mutants)
 #
 # Each leg reports PASS, FAIL, DRIFT or UNAVAILABLE. A prover that is not on
 # PATH is UNAVAILABLE, never a pass. A prover at another version than the pin
@@ -51,8 +50,8 @@ usage() {
 legs=()
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        creusot|verus|mirror|mutants) legs+=("$1"); shift ;;
-        all) legs+=(creusot verus mirror); shift ;;
+        creusot|verus|equiv|mutants) legs+=("$1"); shift ;;
+        all) legs+=(creusot verus equiv); shift ;;
         *) usage ;;
     esac
 done
@@ -78,7 +77,7 @@ report() {  # report <leg> <PASS|FAIL|DRIFT|UNAVAILABLE> <detail>
 
 copy_core() {  # copy_core <dest>: the core's sources, without build output
     mkdir -p "$1"
-    cp -R "$core/Cargo.toml" "$core/src" "$core/verus" "$core/tests" "$1/"
+    cp -R "$core/Cargo.toml" "$core/src" "$core/tests" "$1/"
     # The engine's lock pins creusot-std and its macro dependencies.
     cp "$core/../Cargo.lock" "$1/"
     # why3find's project file: the Creusot package, the four solvers Creusot
@@ -120,7 +119,7 @@ creusot_outcome() {  # creusot_outcome <dir>
     else echo broken; fi
 }
 verus_outcome() {  # verus_outcome <dir>
-    "$verus_bin" --crate-type=lib --triggers-mode silent "$1/verus/lib.rs" > "$1/verus.log" 2>&1 || true
+    "$verus_bin" --crate-type=lib --triggers-mode silent "$1/src/lib.rs" > "$1/verus.log" 2>&1 || true
     if grep -q 'verification results:: [0-9]* verified, 0 errors' "$1/verus.log"; then echo proved
     elif grep -q 'verification results:: [0-9]* verified, [1-9][0-9]* errors' "$1/verus.log"; then echo rejected
     else echo broken; fi
@@ -146,22 +145,22 @@ for leg in "${legs[@]}"; do
                 report verus FAIL "verification errors:"
                 tail -n 30 "$work/verus/verus.log" | sed 's/^/         /'
             fi ;;
-        mirror)
+        equiv)
             if ! command -v cargo > /dev/null 2>&1; then
-                report mirror UNAVAILABLE "cargo is not on PATH; the check did not run"; continue
+                report equiv UNAVAILABLE "cargo is not on PATH; the check did not run"; continue
             fi
-            copy_core "$work/mirror"
-            if (cd "$work/mirror" && cargo test --quiet > "$work/mirror.log" 2>&1); then
-                report mirror PASS "the Verus copy holds the shipped code; equivalence tests pass"
+            copy_core "$work/equiv"
+            if (cd "$work/equiv" && cargo test --quiet > "$work/equiv.log" 2>&1); then
+                report equiv PASS "the core behaves as the engine code it replaced (equivalence tests)"
             else
-                report mirror FAIL "cargo test failed:"
-                tail -n 30 "$work/mirror.log" | sed 's/^/         /'
+                report equiv FAIL "cargo test failed:"
+                tail -n 30 "$work/equiv.log" | sed 's/^/         /'
             fi ;;
         mutants)
             creusot_ok || continue
             verus_ok || continue
             # Mutant k replaces an executable line of the core (from[k]) with a
-            # planted bug (to[k]). Both copies get the same change, so only the
+            # planted bug (to[k]). Both provers read the changed file, so only the
             # proofs can catch it. Kept as two lists: the code holds `|`.
             from=(); to=()
             from+=('if v[i] == QUOTE || v[i] == NEWLINE {'); to+=('if v[i] == QUOTE {')
@@ -190,7 +189,7 @@ for leg in "${legs[@]}"; do
             total=${#from[@]}; by_creusot=0; by_verus=0; problems=""
             for k in "${!from[@]}"; do
                 n=$((k + 1)); d="$work/mutant$n"; copy_core "$d"
-                for f in "$d/src/lib.rs" "$d/verus/lib.rs"; do
+                for f in "$d/src/lib.rs"; do
                     FROM="${from[$k]}" TO="${to[$k]}" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$f"
                     if cmp -s "$f" "${f/$d/$core}"; then
                         report mutants FAIL "mutant $n does not apply to ${f#"$d"/}: ${from[$k]}"; continue 3
