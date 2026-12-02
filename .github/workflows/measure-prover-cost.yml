@@ -47,7 +47,7 @@ jobs:
             lean4)
               sudo apt-get install -y -q --no-install-recommends zstd
               d="$HOME/lean-4.13.0"; mkdir -p "$d"
-              curl -fsSL --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
+              curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
                 https://github.com/leanprover/lean4/releases/download/v4.13.0/lean-4.13.0-linux.tar.zst
               echo "44ceeac7ee4c98d177bfb4a3e5c210555c87e75b08807b68d523237fe4f09997  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c
               tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$d" --strip-components=1
@@ -60,6 +60,8 @@ jobs:
               make -C "$RUNNER_TEMP/idris2" install PREFIX="$HOME/idris2" >> "$RUNNER_TEMP/idris2-build.log" 2>&1
               echo "$HOME/idris2/bin" >> "$GITHUB_PATH"
               du -sh "$HOME/idris2" ;;
+            *)
+              echo "::error::unknown leg: $LEG"; exit 2 ;;
           esac
           echo "INSTALL_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
 
