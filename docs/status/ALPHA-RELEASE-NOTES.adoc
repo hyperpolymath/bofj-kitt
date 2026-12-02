@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Release Notes (draft) — bofj-kitt v0.3.0-alpha.1
+
+Draft for the owner. Version `v0.3.0-alpha.1`, as relayed by the hub as the
+owner's ruling on 2026-11-30 (`STATE.a2ml` says `0.3.0`; the `provers`
+crate keeps its own `0.1.0`). The tag goes on the merge commit of #146,
+now that #147 and #148 have merged. The owner cuts and signs it. Evidence for every
+line below is in `docs/status/ALPHA-CHECKLIST.adoc`.
+
+== What this is
+
+bofj-kitt is the developer-environment kit for the BoJ server. This alpha
+is a tooling and governance baseline. It is not a product release: there is
+no `kitt` command yet, and no BoJ server integration.
+
+Release stage: alpha, unstable. Use it to read and reproduce the
+environment tooling, not to provision anything you depend on.
+
+== What is in it
+
+* `tools/proof-toolchain/provers.sh doctor [--json]`: a capability record
+  that reports each tool as `PRESENT`, `DRIFT` or `UNAVAILABLE` with a
+  reason, and never reports a missing tool as present.
+* `tools/proof-toolchain/provers.sh render [--check]`: the agent-session
+  setup script, network allowlists and variable names, rendered from
+  `tools/environments/environments.kyaml`, with a drift check.
+* A SessionStart hook that writes the capability record and configures
+  commit signing in cloud sessions (`key` mode by default; `cert` mode
+  built and off).
+* Governance and secret-scanning CI that passes on `main`.
+* The Proven umbrella gate, pinned to `proven-cicd-and-workflows` `9009d1d`
+  (`# v0.1.2`) with its stamped lock gate. It passes on `main` (`5d64e9f`):
+  it runs every script in `tests/` and builds and unit-tests the Rust engine.
+
+== Changes since the last pass
+
+* Fixed: the Lean 4 template proof (`ApiTypes.lean`) and 5 of the 6
+  Idris2 template files now check under the pinned Lean 4.13.0 and
+  Idris2 0.8.0.
+* Fixed: the Agda proof leg no longer fails under a non-UTF-8 locale.
+* Fixed: the aspect test no longer fails on prose that names an escape
+  hatch; it uses the comment-aware scan.
+
+== Verification
+
+* The repository has no first-party proof obligations
+  (`docs/status/PROOF-STATUS.adoc`). The proof files under
+  `verification/proofs/` are template fixtures and prove nothing about
+  bofj-kitt.
+* Those fixtures were checked in an agent session on 2026-11-30 with the
+  pinned Agda 2.6.3, Coq 8.18.0, Lean 4.13.0 and Idris2 0.8.0: 9 of 10
+  checked, TLA+ not run. These are session results, not CI receipts.
+* The `provers` engine: 17 unit tests pass; clippy and rustfmt are clean.
+  No formal verification (Creusot, Verus and Kani did not run).
+
+== Known limitations
+
+* No CI workflow runs the proof checks (`scripts/proof-check.sh`).
+* The forge mirrors fail for missing secrets.
+* No `bofj-kitt_chora.deed`; `kyq`, `deed` and `k9` have no pinned release.
+* The rendered agent-session environment is not yet applied.

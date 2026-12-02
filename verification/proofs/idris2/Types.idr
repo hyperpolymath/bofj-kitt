@@ -7,6 +7,8 @@
 
 module Types
 
+import Data.Nat
+
 %default total
 
 ||| Example: A bounded natural number (0 to max).
@@ -19,7 +21,7 @@ record Bounded (max : Nat) where
 
 ||| Proof that a Bounded value is always <= max.
 export
-boundedLeMax : (b : Bounded max) -> LTE b.value max
+0 boundedLeMax : {0 max : Nat} -> (b : Bounded max) -> LTE b.value max
 boundedLeMax b = b.inBounds
 
 ||| Proof that zero is always a valid Bounded value.

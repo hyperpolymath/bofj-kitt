@@ -36,9 +36,9 @@ structure BoundedNat (max : Nat) where
   val : Nat
   le_max : val ≤ max
 
-theorem bounded_nat_le (b : BoundedNat max) : b.val ≤ max :=
+theorem bounded_nat_le {max : Nat} (b : BoundedNat max) : b.val ≤ max :=
   b.le_max
 
 -- Proof: zero is always bounded
-def zeroBounded (h : 0 < max) : BoundedNat max :=
+def zeroBounded {max : Nat} (h : 0 < max) : BoundedNat max :=
   ⟨0, Nat.zero_le max⟩

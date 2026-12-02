@@ -50,11 +50,12 @@ done
 [ -d "$proofs_dir" ] || { echo "proof-check: no proofs directory at $proofs_dir" >&2; exit 2; }
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work" "$work.stdlib"' EXIT  # $work.stdlib: see the agda leg
 cp -RL "$proofs_dir/." "$work/"  # -L: a linked proof directory is copied, not left dangling
 
 failed=0
 unavailable=0
+reject=""  # run_files: a checker-output pattern that fails a file even on exit 0
 # Print a leg result to stdout and set the global failed or unavailable flag
 # for FAIL or UNAVAILABLE respectively; PASS leaves both flags unchanged.
 report() {  # report <leg> <PASS|FAIL|UNAVAILABLE> <detail>
@@ -86,7 +87,8 @@ run_files() {
     echo "== $leg: $("$tool" --version 2>&1 | head -n 1)"
     while IFS= read -r f; do
         n=$((n + 1))
-        if (cd "$dir" && "$@" "${f#./}") >"$work/.log" 2>&1; then
+        if (cd "$dir" && "$@" "${f#./}") >"$work/.log" 2>&1 \
+            && { [ -z "${reject:-}" ] || ! grep -qE -- "$reject" "$work/.log"; }; then
             echo "   ok   $sub/${f#./}"
         else
             bad=$((bad + 1))
@@ -115,16 +117,27 @@ strip_comments() {  # strip_comments <file>
         *.idr) doc='|||' ;;  # Idris2 documentation comment, also a line comment
         *.agda) agda=1 ;;
     esac
+    # multiline: string literals may span lines (Lean, Coq), so string state
+    # carries over a line break. interp: the opener of an interpolated term
+    # inside a string (Lean `{`, Idris2 `\{`); that term is code and is kept.
+    local multiline=0 interp=''
+    case "$file" in
+        *.lean) multiline=1; interp='{' ;;
+        *.v)    multiline=1 ;;
+        *.idr)  interp='\\{' ;;  # awk -v reads backslash escapes: this arrives as \{
+    esac
     case "$file" in
         *.agda|*.idr) line_tok='--'; open='{-'; close='-}' ;;
         *.lean)       line_tok='--'; open='/-'; close='-/' ;;
         *.v)          line_tok='';   open='(*'; close='*)'; charlit=0 ;;
         *) cat "$file"; return ;;
     esac
-    LC_ALL=C awk -v lt="$line_tok" -v op="$open" -v cl="$close" -v doc="$doc" -v agda="$agda" -v charlit="$charlit" -v q="'" '
-        BEGIN { depth = 0 }
+    LC_ALL=C awk -v lt="$line_tok" -v op="$open" -v cl="$close" -v doc="$doc" -v agda="$agda" -v charlit="$charlit" -v q="'" \
+        -v multiline="$multiline" -v interp="$interp" '
+        BEGIN { depth = 0; instr = 0; ip = 0; iok = 0 }
         {
-            out = ""; i = 1; n = length($0); instr = 0
+            out = ""; i = 1; n = length($0)
+            if (!multiline) { instr = 0; ip = 0 }
             while (i <= n) {
                 two = substr($0, i, 2); c = substr($0, i, 1)
                 if (depth > 0) {
@@ -132,7 +145,15 @@ strip_comments() {  # strip_comments <file>
                     if (two == cl) { depth--; i += 2; continue }
                     i++; continue
                 }
+                if (instr && ip > 0) {  # an interpolated term: code, kept
+                    if (c == "{") ip++
+                    else if (c == "}" && --ip == 0) { out = out " "; i++; continue }
+                    out = out c; i++; continue
+                }
                 if (instr) {  # string contents are dropped: a word there is not code
+                    if (interp != "" && iok && substr($0, i, length(interp)) == interp) {
+                        ip = 1; out = out " "; i += length(interp); continue
+                    }
                     if (c == "\\") { i += 2; continue }
                     if (c == "\"") { instr = 0; out = out c }
                     i++; continue
@@ -147,8 +168,15 @@ strip_comments() {  # strip_comments <file>
                         if (j > 0 && j <= 8) { i += j + 2; continue }
                     } else if (substr($0, i + 2, 1) == q) { i += 3; continue }
                 }
-                if (c == "\"") { instr = 1; out = out c; i++; continue }
-                if (two == op && substr($0, i, 3) != "{-#") { depth = 1; i += 2; continue }
+                # Lean interpolates only in s!"", m!"" and f!""; a plain Lean string
+                # is all text. Idris2 interpolates `\{` in every string.
+                if (c == "\"") {
+                    iok = (interp != "{") || substr($0, i - 2, 2) ~ /^[smf]!$/
+                    instr = 1; out = out c; i++; continue
+                }
+                # A removed comment leaves a space, so `id/- c -/sorry` scans as
+                # `id sorry`, not as the single word `idsorry`.
+                if (two == op && substr($0, i, 3) != "{-#") { depth = 1; out = out " "; i += 2; continue }
                 if (lt != "" && two == lt) {
                     p = (i == 1) ? " " : substr($0, i - 1, 1)
                     if (!agda || p ~ /[ \t(){};@".]/) break  # `.`: `...--` is a comment
@@ -202,14 +230,44 @@ fi
 for leg in "${legs[@]}"; do
     case "$leg" in
         agda)
+            # Agda reads its Unicode sources through the locale's encoding and
+            # fails under a non-UTF-8 locale (POSIX, the default in many CI
+            # containers) with a code-page error that is not a proof failure.
+            # Only the encoding changes here; the §2.1 flags are untouched.
+            # Pure bash, so the leg needs no `locale` or `env` binary.
+            agda_lc="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
+            case "$agda_lc" in
+                *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;
+                *) agda_lc=C.UTF-8 ;;
+            esac
             if [ -n "${AGDA_STDLIB:-}" ]; then
-                run_files agda agda agda agda agda --safe --without-K --cubical-compatible \
-                    --no-libraries -i . -i "$AGDA_STDLIB"
+                # Agda writes .agdai interface files beside the library sources.
+                # A system stdlib (/usr/share/agda-stdlib) is read-only to a
+                # non-root user, as on a CI runner, and the check then fails
+                # with "permission denied", which is not a proof failure. A
+                # read-only stdlib is checked from a scratch copy, kept outside
+                # $work so the escape-hatch scan never reads the library.
+                agda_stdlib="$AGDA_STDLIB"
+                if [ -d "$agda_stdlib" ] && ! { : > "$agda_stdlib/.proof-check-w"; } 2>/dev/null; then
+                    cp -RL "$agda_stdlib/." "$work.stdlib/"
+                    chmod -R u+w "$work.stdlib"  # cp keeps the source's read-only modes
+                    agda_stdlib="$work.stdlib"
+                else
+                    rm -f "$agda_stdlib/.proof-check-w"
+                fi
+                LC_ALL="$agda_lc" run_files agda agda agda agda agda --safe --without-K --cubical-compatible \
+                    --no-libraries -i . -i "$agda_stdlib"
             else
-                run_files agda agda agda agda agda --safe --without-K --cubical-compatible
+                LC_ALL="$agda_lc" run_files agda agda agda agda agda --safe --without-K --cubical-compatible
             fi ;;
         coq)    run_files coq coqc coq v coqc ;;
-        lean4)  run_files lean4 lean lean4 lean lean ;;
+        lean4)
+            # Lean exits 0 on a `sorry`, with only a warning. Its own diagnostic
+            # is the authority, so a file that elaborates with one fails here,
+            # whatever the lexical scan says.
+            reject="declaration uses .sorry."
+            run_files lean4 lean lean4 lean lean
+            reject="" ;;
         idris2) run_files idris2 idris2 idris2 idr idris2 --source-dir . --check ;;
         scan)   scan ;;
     esac
