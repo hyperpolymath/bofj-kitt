@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+#
+# Proof check: runs scripts/proof-check.sh on the template proofs under
+# verification/proofs/, one job per checker, with the provers pinned as in
+# tools/environments/rendered/agent-session/setup.sh. A missing checker is
+# UNAVAILABLE and fails its job (exit 3), never a pass.
+#
+# Cost, measured on #151 (cold, ubuntu-24.04): Lean about 15 s, Coq about
+# 1 min, Agda about 2 min, Idris2 about 6.5 min, nearly all of it building
+# Idris2 from source. The Idris2 build is cached, keyed on the pinned commit
+# and the runner image; a restored build is checked against the pinned
+# version before use. A pull request writes only to its own branch scope,
+# so it cannot replace the build main and other branches restore.
+name: Proof check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  leg:
+    name: ${{ matrix.leg }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [agda, coq, lean4, idris2, scan]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Idris2 build cache
+        if: matrix.leg == 'idris2'
+        id: idris2-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/idris2
+          key: idris2-v0.8.0-15a3e4e70843f7a34100f6470c04b791330788df-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04
+
+      - name: Install the pinned checker
+        env:
+          LEG: ${{ matrix.leg }}
+          IDRIS2_HIT: ${{ steps.idris2-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          case "$LEG" in
+            agda)
+              sudo apt-get update -q
+              sudo apt-get install -y -q --no-install-recommends agda-bin=2.6.3-1build1 agda-stdlib
+              dpkg-query -W agda-bin agda-stdlib ;;
+            coq)
+              sudo apt-get update -q
+              sudo apt-get install -y -q --no-install-recommends coq=8.18.0+dfsg-1build2
+              dpkg-query -W coq ;;
+            lean4)
+              sudo apt-get update -q
+              sudo apt-get install -y -q --no-install-recommends zstd
+              d="$HOME/lean-4.13.0"; mkdir -p "$d"
+              curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$RUNNER_TEMP/lean.tar.zst" \
+                https://github.com/leanprover/lean4/releases/download/v4.13.0/lean-4.13.0-linux.tar.zst
+              echo "44ceeac7ee4c98d177bfb4a3e5c210555c87e75b08807b68d523237fe4f09997  $RUNNER_TEMP/lean.tar.zst" | sha256sum -c
+              tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$d" --strip-components=1
+              echo "$d/bin" >> "$GITHUB_PATH" ;;
+            idris2)
+              sudo apt-get update -q
+              sudo apt-get install -y -q --no-install-recommends chezscheme libgmp-dev
+              if [ "$IDRIS2_HIT" != true ]; then
+                git clone -q --depth 1 --branch v0.8.0 https://github.com/idris-lang/Idris2.git "$RUNNER_TEMP/idris2"
+                test "$(git -C "$RUNNER_TEMP/idris2" rev-parse HEAD)" = 15a3e4e70843f7a34100f6470c04b791330788df
+                make -C "$RUNNER_TEMP/idris2" bootstrap SCHEME=chezscheme PREFIX="$HOME/idris2" > "$RUNNER_TEMP/idris2-build.log" 2>&1 ||
+                  { tail -n 50 "$RUNNER_TEMP/idris2-build.log"; exit 1; }
+                make -C "$RUNNER_TEMP/idris2" install PREFIX="$HOME/idris2" >> "$RUNNER_TEMP/idris2-build.log" 2>&1 ||
+                  { tail -n 50 "$RUNNER_TEMP/idris2-build.log"; exit 1; }
+              fi
+              # A restored build must still be the pinned one.
+              "$HOME/idris2/bin/idris2" --version | grep -q 'version 0\.8\.0' ||
+                { echo "::error::the Idris2 build is not 0.8.0"; exit 1; }
+              echo "$HOME/idris2/bin" >> "$GITHUB_PATH" ;;
+            scan) ;;
+            *)
+              echo "::error::unknown leg: $LEG"; exit 2 ;;
+          esac
+
+      - name: Check
+        env:
+          LEG: ${{ matrix.leg }}
+        run: |
+          if [ "$LEG" = agda ]; then export AGDA_STDLIB=/usr/share/agda-stdlib; fi
+          ./scripts/proof-check.sh "$LEG"

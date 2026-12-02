@@ -119,9 +119,16 @@ The results below were taken in an agent session on 2026-11-30 with
 the repository's own pins (`agda-bin` 2.6.3-1build1 with `agda-stdlib`
 1.7.3, `coq` 8.18.0, the Lean 4.13.0 release asset checked against its
 pinned SHA-256, and Idris2 built from its `v0.8.0` tag, commit
-`15a3e4e7`). They are not CI receipts: no workflow runs these checks, and
-no source commit is pinned to them. Denominator: 10 proof sources; 9
-checked, 1 not run.
+`15a3e4e7`).
+
+The same checks now run in CI: `.github/workflows/proof-check.yml` runs
+`scripts/proof-check.sh` as five parallel jobs (agda, coq, lean4, idris2,
+scan) on every pull request to `main` and every push to `main`, with the
+same pins. First receipt: run 46837133015 on `467b087` (#153), with all five
+jobs passing. Wall times, cold: lean4 22 s, scan 11 s, agda 1 min 33 s, coq
+3 min 5 s, idris2 6 min 47 s (the Idris2 build is cached from `main` on).
+Denominator: 10 proof sources; 9 checked, in the session and in CI; 1 not
+run (TLA+).
 
 [cols="2,2,3", options="header"]
 |===
@@ -212,8 +219,12 @@ that both have certificates lift the level to 5
 
 == Toolchain deviations (PROOF-POLICY §6)
 
-None recorded. No workflow or recipe in this repository installs a proof
-toolchain yet. `tools/proof-toolchain/DESIGN.adoc` says which deviation
+One: `.github/workflows/proof-check.yml` installs each checker per job
+(Ubuntu packages for Agda and Coq, the Lean release asset checked against
+its SHA-256, Idris2 built from its pinned tag and commit) from the pins of
+`tools/environments/rendered/agent-session/setup.sh`, not from the
+toolchain bundle, which does not exist yet. No other workflow or recipe
+installs a proof toolchain. `tools/proof-toolchain/DESIGN.adoc` says which deviation
 records the installer must write when it lands.
 
 == Verification commands
