@@ -91,27 +91,39 @@ creusot_ok() {
     if ! command -v cargo-creusot > /dev/null 2>&1; then
         report creusot UNAVAILABLE "cargo-creusot is not on PATH; the check did not run"; return 1
     fi
-    local v; v="$(cargo creusot version 2>&1 || true)"
-    if ! printf '%s\n' "$v" | grep -q "$CREUSOT_PIN"; then
-        report creusot DRIFT "cargo creusot is not $CREUSOT_PIN: $(printf '%s' "$v" | head -n 1)"; return 1
+    # First line: "cargo-creusot <version>"; the version must equal the pin.
+    local v
+    v="$(cargo creusot version 2>/dev/null | sed -n '1s/^cargo-creusot //p')" || v=""
+    if [ "$v" != "$CREUSOT_PIN" ]; then
+        report creusot DRIFT "cargo creusot reports '${v:-no version}', pinned $CREUSOT_PIN"; return 1
     fi
 }
 verus_ok() {
     if ! command -v "$verus_bin" > /dev/null 2>&1; then
         report verus UNAVAILABLE "$verus_bin is not on PATH (set VERUS); the check did not run"; return 1
     fi
-    local v; v="$("$verus_bin" --version 2>&1 || true)"
-    if ! printf '%s\n' "$v" | grep -q "$VERUS_PIN"; then
-        report verus DRIFT "verus is not $VERUS_PIN: $(printf '%s' "$v" | grep -m1 -i version)"; return 1
+    # A line "  Version: <version>"; the version must equal the pin.
+    local v
+    v="$("$verus_bin" --version 2>/dev/null | sed -n 's/^ *Version: *//p' | head -n 1)" || v=""
+    if [ "$v" != "$VERUS_PIN" ]; then
+        report verus DRIFT "verus reports '${v:-no version}', pinned $VERUS_PIN"; return 1
     fi
 }
 
-run_creusot() {  # run_creusot <dir>: 0 when every goal is proved
-    (cd "$1" && cargo creusot > "$1/creusot.log" 2>&1) && grep -q '^Proved' "$1/creusot.log"
+# Each run prints its outcome: proved; rejected (the prover ran and found an
+# unproved goal); or broken (a build, setup or tool failure, so nothing was
+# checked). Only "rejected" counts as a prover catching a mutant.
+creusot_outcome() {  # creusot_outcome <dir>
+    (cd "$1" && cargo creusot > "$1/creusot.log" 2>&1) || true
+    if grep -q '^Proved' "$1/creusot.log"; then echo proved
+    elif grep -q 'unproved file' "$1/creusot.log"; then echo rejected
+    else echo broken; fi
 }
-run_verus() {  # run_verus <dir>: 0 when verification reports no errors
-    "$verus_bin" --crate-type=lib --triggers-mode silent "$1/verus/lib.rs" > "$1/verus.log" 2>&1 &&
-        grep -q 'verification results:: [0-9]* verified, 0 errors' "$1/verus.log"
+verus_outcome() {  # verus_outcome <dir>
+    "$verus_bin" --crate-type=lib --triggers-mode silent "$1/verus/lib.rs" > "$1/verus.log" 2>&1 || true
+    if grep -q 'verification results:: [0-9]* verified, 0 errors' "$1/verus.log"; then echo proved
+    elif grep -q 'verification results:: [0-9]* verified, [1-9][0-9]* errors' "$1/verus.log"; then echo rejected
+    else echo broken; fi
 }
 
 for leg in "${legs[@]}"; do
@@ -119,7 +131,7 @@ for leg in "${legs[@]}"; do
         creusot)
             creusot_ok || continue
             copy_core "$work/creusot"
-            if run_creusot "$work/creusot"; then
+            if [ "$(creusot_outcome "$work/creusot")" = proved ]; then
                 report creusot PASS "$(grep '^Proved' "$work/creusot/creusot.log")"
             else
                 report creusot FAIL "unproved goals or a build error:"
@@ -128,7 +140,7 @@ for leg in "${legs[@]}"; do
         verus)
             verus_ok || continue
             copy_core "$work/verus"
-            if run_verus "$work/verus"; then
+            if [ "$(verus_outcome "$work/verus")" = proved ]; then
                 report verus PASS "$(grep -o 'verification results:: .*' "$work/verus/verus.log")"
             else
                 report verus FAIL "verification errors:"
@@ -148,41 +160,54 @@ for leg in "${legs[@]}"; do
         mutants)
             creusot_ok || continue
             verus_ok || continue
-            # Each mutant is an executable line of the core with a planted bug.
-            # Both copies get the same change, so only the proofs can catch it.
-            mutants=(
-                'if v[i] == QUOTE || v[i] == NEWLINE {|if v[i] == QUOTE {'
-                'if !((0x30 <= b && b <= 0x39) || (0x61 <= b && b <= 0x66)) {|if !((0x30 <= b && b <= 0x39) || (0x61 <= b && b <= 0x67)) {'
-                'if run >= 63 {|if run >= 64 {'
-                '    dot && alpha|    dot'
-                'if b == 0x2f || b == 0x3a || b == 0x3f {|if b == 0x2f || b == 0x3a {'
-                '        } else if self.unavailable > 0 {|        } else if self.present > 0 {'
-                'self.drift = bump(self.drift);|self.unavailable = bump(self.unavailable);'
-                'if c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d {|if c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d || c == 0x2b {'
-                '} else if 0x41 <= b && b <= 0x46 {|} else if 0x41 <= b && b <= 0x47 {'
-                'if 0xD800 <= hi && hi < 0xDC00 && 0xDC00 <= lo && lo < 0xE000 {|if 0xD800 <= hi && hi < 0xDC00 && 0xDC00 <= lo && lo <= 0xE000 {'
-                '    -9007199254740992 < n && n < 9007199254740992|    -9007199254740992 <= n && n < 9007199254740992'
-            )
-            total=0; by_creusot=0; by_verus=0; survivors=""
-            for m in "${mutants[@]}"; do
-                total=$((total + 1))
-                d="$work/mutant$total"; copy_core "$d"
+            # Mutant k replaces an executable line of the core (from[k]) with a
+            # planted bug (to[k]). Both copies get the same change, so only the
+            # proofs can catch it. Kept as two lists: the code holds `|`.
+            from=(); to=()
+            from+=('if v[i] == QUOTE || v[i] == NEWLINE {'); to+=('if v[i] == QUOTE {')
+            from+=('if !((0x30 <= b && b <= 0x39) || (0x61 <= b && b <= 0x66)) {')
+            to+=('if !((0x30 <= b && b <= 0x39) || (0x61 <= b && b <= 0x67)) {')
+            from+=('if run >= 63 {'); to+=('if run >= 64 {')
+            from+=('    dot && alpha'); to+=('    dot')
+            from+=('if b == 0x2f || b == 0x3a || b == 0x3f {'); to+=('if b == 0x2f || b == 0x3a {')
+            from+=('        } else if self.unavailable > 0 {'); to+=('        } else if self.present > 0 {')
+            from+=('self.drift = bump(self.drift);'); to+=('self.unavailable = bump(self.unavailable);')
+            from+=('if c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d {')
+            to+=('if c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0d || c == 0x2b {')
+            from+=('} else if 0x41 <= b && b <= 0x46 {'); to+=('} else if 0x41 <= b && b <= 0x47 {')
+            from+=('if 0xD800 <= hi && hi < 0xDC00 && 0xDC00 <= lo && lo < 0xE000 {')
+            to+=('if 0xD800 <= hi && hi < 0xDC00 && 0xDC00 <= lo && lo <= 0xE000 {')
+            from+=('    -9007199254740992 < n && n < 9007199254740992')
+            to+=('    -9007199254740992 <= n && n < 9007199254740992')
+            # Baseline: the unmodified core must prove in both provers, or no
+            # rejection below means anything.
+            copy_core "$work/baseline"
+            bc="$(creusot_outcome "$work/baseline")"; bv="$(verus_outcome "$work/baseline")"
+            if [ "$bc" != proved ] || [ "$bv" != proved ]; then
+                report mutants FAIL "the unmodified core is not proved (creusot $bc, verus $bv); no mutant was run"
+                continue
+            fi
+            total=${#from[@]}; by_creusot=0; by_verus=0; problems=""
+            for k in "${!from[@]}"; do
+                n=$((k + 1)); d="$work/mutant$n"; copy_core "$d"
                 for f in "$d/src/lib.rs" "$d/verus/lib.rs"; do
-                    FROM="${m%%|*}" TO="${m#*|}" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$f"
+                    FROM="${from[$k]}" TO="${to[$k]}" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$f"
                     if cmp -s "$f" "${f/$d/$core}"; then
-                        report mutants FAIL "mutant $total does not apply to ${f#"$d"/}: ${m%%|*}"; continue 3
+                        report mutants FAIL "mutant $n does not apply to ${f#"$d"/}: ${from[$k]}"; continue 3
                     fi
                 done
-                k=""
-                if run_creusot "$d"; then k="${k}creusot "; else by_creusot=$((by_creusot + 1)); fi
-                if run_verus "$d"; then k="${k}verus "; else by_verus=$((by_verus + 1)); fi
-                [ -z "$k" ] || survivors="$survivors; mutant $total (${m%%|*}) survived ${k% }"
+                c="$(creusot_outcome "$d")"; v="$(verus_outcome "$d")"
+                if [ "$c" = rejected ]; then by_creusot=$((by_creusot + 1)); fi
+                if [ "$v" = rejected ]; then by_verus=$((by_verus + 1)); fi
+                if [ "$c" != rejected ] || [ "$v" != rejected ]; then
+                    problems="$problems; mutant $n (${from[$k]}): creusot $c, verus $v"
+                fi
                 rm -rf "$d"
             done
-            if [ "$by_creusot" -eq "$total" ] && [ "$by_verus" -eq "$total" ]; then
-                report mutants PASS "creusot rejected $by_creusot of $total mutants, verus $by_verus of $total"
+            if [ -z "$problems" ]; then
+                report mutants PASS "both provers prove the unmodified core; creusot rejected $by_creusot of $total mutants, verus $by_verus of $total"
             else
-                report mutants FAIL "creusot rejected $by_creusot of $total mutants, verus $by_verus of $total${survivors}"
+                report mutants FAIL "creusot rejected $by_creusot of $total mutants, verus $by_verus of $total$problems"
             fi ;;
     esac
 done

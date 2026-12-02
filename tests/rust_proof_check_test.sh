@@ -49,7 +49,8 @@ chmod +x "$work/stubs/"*
 run() {  # run <expected-exit> <PATH> <args...>; output goes to $work/out
     local want="$1" path="$2"; shift 2
     local got=0
-    PATH="$path" bash "$check" "$@" > "$work/out" 2>&1 || got=$?
+    # VERUS would name a verus outside the stubbed PATH.
+    env -u VERUS PATH="$path" bash "$check" "$@" > "$work/out" 2>&1 || got=$?
     [ "$got" -eq "$want" ] || { cat "$work/out" >&2; fail "rust-proof-check $* exited $got, expected $want"; }
 }
 has() { grep -q "$1" "$work/out" || { cat "$work/out" >&2; fail "no line matching: $1"; }; }
@@ -72,12 +73,22 @@ STUB_CREUSOT_VERSION=0.14.0 run 1 "$work/stubs:$work/sysbin" creusot
 has '^creusot  DRIFT'
 STUB_VERUS_VERSION=0.2026.10.1.abc1234 run 1 "$work/stubs:$work/sysbin" verus
 has '^verus    DRIFT'
+# The version must equal the pin: a longer version that contains it drifts.
+STUB_CREUSOT_VERSION=0.15.0-dev run 1 "$work/stubs:$work/sysbin" creusot
+has '^creusot  DRIFT'
+STUB_VERUS_VERSION=0.2026.11.29.f823b28x run 1 "$work/stubs:$work/sysbin" verus
+has '^verus    DRIFT'
 
 # A failed proof or mirror check fails the run.
 for leg in creusot verus mirror; do
     STUB_FAIL=$leg run 1 "$work/stubs:$work/sysbin" "$leg"
     has "^$leg *FAIL"
 done
+
+# Mutants first need the unmodified core proved; a failing baseline stops
+# them, so a broken prover can never pass as a rejection.
+STUB_FAIL=creusot run 1 "$work/stubs:$work/sysbin" mutants
+has '^mutants  FAIL .*unmodified core is not proved'
 
 # Usage errors.
 run 2 "$work/sysbin"
