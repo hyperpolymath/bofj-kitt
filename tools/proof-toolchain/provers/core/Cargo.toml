@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+#
+# provers-core: the proven byte-level checks of the provers engine. Its
+# contracts are checked by Creusot (src/lib.rs) and Verus (verus/lib.rs); see
+# src/lib.rs. creusot-std's contract macros erase in an ordinary build, so the
+# engine compiles this on stable Rust with no proof tool installed.
+[package]
+name = "provers-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MPL-2.0"
+publish = false
+description = "Proven quoting, validators, status mapping and KYAML lexing for the bofj-kitt provers engine"
+
+[dependencies]
+creusot-std = "=0.15.0"

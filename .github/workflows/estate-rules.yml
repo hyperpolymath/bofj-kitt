@@ -36,11 +36,13 @@ jobs:
       # Rendered environment settings are never hand-edited: this fails when
       # tools/environments/rendered/ drifts from the manifests, and checks
       # doctor's PRESENT/DRIFT/UNAVAILABLE reporting with stub tools.
+      # --workspace takes in provers-core (core/): its mirror check and its
+      # equivalence tests against the code it replaced.
       - name: provers engine format, lints and unit tests
         run: |
-          cargo fmt --check --manifest-path tools/proof-toolchain/provers/Cargo.toml
-          cargo clippy --locked --all-targets --manifest-path tools/proof-toolchain/provers/Cargo.toml -- -D warnings
-          cargo test --locked --manifest-path tools/proof-toolchain/provers/Cargo.toml
+          cargo fmt --all --check --manifest-path tools/proof-toolchain/provers/Cargo.toml
+          cargo clippy --locked --workspace --all-targets --manifest-path tools/proof-toolchain/provers/Cargo.toml -- -D warnings
+          cargo test --locked --workspace --manifest-path tools/proof-toolchain/provers/Cargo.toml
 
       - name: provers.sh render drift and doctor reporting
         run: bash tests/provers_test.sh

@@ -12,18 +12,20 @@ Mathesis derives grades from receipts and never assigns them.
 
 == Summary
 
-bofj-kitt has *no first-party proof obligations*. It is shell scripts,
-manifests, configuration and one internal Rust tool (the `provers` engine
-under `tools/proof-toolchain/provers`, 1,756 lines, no `unsafe`), with no
-ABI, no FFI, no published typed API and no theory content, so the
-PROOF-POLICY §1 mapping assigns it nothing to prove. The repository makes
-no formal claim about the `provers` engine: it is `TESTED` by 17 unit
-tests, and the Rust lanes (Creusot, Verus) did not run (no fixed pin).
+bofj-kitt is shell scripts, manifests, configuration and one internal Rust
+tool, the `provers` engine under `tools/proof-toolchain/provers` (1,738
+lines, no `unsafe`). It has no ABI, no FFI, no published typed API and no
+theory content, so the PROOF-POLICY §1 mapping assigns it nothing to prove.
+By the owner's decision of 2026-12-02 the engine's byte-level checks were
+moved into a small proven core, `provers-core`
+(`tools/proof-toolchain/provers/core`), proven in the Rust lane (§1.2):
+Creusot with Pearlite contracts, and Verus. The ledger below lists those
+obligations R1 to R5. The rest of the engine is `TESTED` by its unit tests.
 Kani has no target, since there is no `unsafe`. The behaviour of the
 scripts is covered by the tests in `tests/`, which are test evidence, not
 proofs.
 
-Three kinds of proof-shaped files live here, and none of them is an
+Three other kinds of proof-shaped files live here, and none of them is an
 obligation of this repository:
 
 . RSR template proof files under `verification/proofs/`.
@@ -39,8 +41,66 @@ obligation of this repository:
 |===
 |ID |Obligation |Prover (§1) |Status
 
-4+|None. This repository has no first-party proof obligations.
+|R1
+|Bash quoting: `sh_quote` accepts exactly the values with no single quote and no newline, and then returns `'value'`, which bash reads back as the value. Used for every value `provers.sh render` writes into the setup script.
+|Creusot, Verus
+|`PROVEN` (session)
+
+|R2
+|Input validators: `is_hex64` (64 lowercase hex digits), `is_hostname` (the allowlist hostname grammar, stated byte by byte, label lengths through a recursive `label_run`), `url_host_end` (the host of an `https://` URL).
+|Creusot, Verus
+|`PROVEN` (session)
+
+|R3
+|Doctor status and exit mapping: only the exact word `PRESENT` counts as present and `DRIFT` as drift, any other status counts as unavailable, a full counter saturates instead of overflowing, and the exit code is 1 on any drift, else 3 on anything unavailable, else 0.
+|Creusot, Verus
+|`PROVEN` (session)
+
+|R4
+|KYAML lexical layer: whitespace and `#`-comment skipping (every skipped byte is whitespace or inside a comment, and it stops at the first other byte), `\u` escapes (exactly four hex digits, with their value), surrogate pairs (a pair encodes a scalar value in U+10000..U+10FFFF) and the I-JSON integer range.
+|Creusot, Verus
+|`PROVEN` (session)
+
+|R5
+|The KYAML reader's recursive descent (`kyaml.rs`: mappings, sequences, strings, scalars), built on R4. Transitional: kyq replaces it once pinned.
+|none
+|`TESTED`: 3 unit tests (accepted subset, 9 rejected inputs, both committed manifests)
 |===
+
+Denominator: 5 obligations; 4 `PROVEN`, 1 `TESTED`. The 12 executable
+functions of `provers-core` are proven in both provers: Creusot reports
+`Proved (14 files)`, Verus `24 verified, 0 errors`.
+
+How the evidence fits together:
+
+* *One shipped source.* `core/src/lib.rs` is the code the engine runs, and
+  Creusot checks it directly. Verus reads only code inside `verus!`, so
+  `core/verus/lib.rs` repeats it with the same contracts in Verus syntax.
+  `core/tests/mirror.rs` fails if the executable code of the two differs
+  once the proof annotations are removed (it is checked to catch changed
+  code and to ignore changed contracts).
+* *The specifications say what the engine did.* `core/tests/equivalence.rs`
+  compares the core with the engine code it replaced, exhaustively on small
+  inputs (every hostname of up to 7 bytes over a 6-byte alphabet, every
+  whitespace string of up to 6 bytes from every start, and so on) and on
+  the boundaries. Writing the specification found one bug: the old `\u`
+  reader used `u32::from_str_radix`, which accepts a sign, so `\u+0af` was
+  read as U+00AF. The core rejects it, and `kyaml.rs` has a test for it.
+* *The proofs are not vacuous.* `scripts/rust-proof-check.sh mutants`
+  plants 11 bugs, one at a time, in both copies; each one must make both
+  provers fail.
+* *Trusted base.* Creusot trusts its `creusot-std` specifications of the
+  standard library (`Vec::push`, slice indexing), Why3, why3find and the
+  solvers Alt-Ergo, Z3, CVC5 and CVC4. Verus trusts `vstd` and its bundled
+  Z3. The mirror check trusts its own tokenizer. Verus proves that every
+  loop terminates (`decreases`); the Creusot proofs are of partial
+  correctness, since the functions carry no termination contract there.
+
+"(session)": the results were taken in an agent session on 2026-12-02 with
+`scripts/rust-proof-check.sh all` and `mutants`, with Creusot 0.15.0 and
+Verus 0.2026.11.29.f823b28 (pins in the script). They are not CI receipts
+yet: no workflow runs the Rust provers. The mirror check and the
+equivalence tests do run in CI, as part of the engine's unit tests.
 
 == Template proof files
 
@@ -154,6 +214,8 @@ records the installer must write when it lands.
 
 [source,bash]
 ----
+just proof-rust           # provers-core in Creusot and Verus, and the mirror check
+just proof-rust-mutants    # negative control: planted bugs must fail both provers
 just proof-check-all       # every leg, then the escape-hatch scan
 just proof-check-agda      # PROOF-POLICY §2.1 invocation
 just proof-check-coq
@@ -176,4 +238,5 @@ not a registered Agda library, set `AGDA_STDLIB` to its source directory.
 |2026-04-04 |Initial proof status tracking |Template
 |2026-11-09 |Rewritten for PROOF-POLICY §5 and §8. Template obligations withdrawn (no ABI, FFI or typed API here). Session results and the fixture and owned-elsewhere tables added. |Claude Code
 |2026-11-30 |Template proof results retaken with pinned Agda, Coq, Lean and Idris2; Lean and 5 Idris2 template files repaired; summary names the Rust `provers` engine. |Claude Code
+|2026-12-02 |Rust lane: `provers-core` with obligations R1 to R4 proven in Creusot and Verus, R5 tested; ledger, evidence and commands added. |Claude Code
 |===

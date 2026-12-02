@@ -41,3 +41,12 @@ proof-scan-dangerous:
 # Show the proof ledger summary
 proof-status:
     @sed -n '/^== Ledger/,/^== /p' docs/status/PROOF-STATUS.adoc | sed '$d'
+
+# Rust lane: prove the provers engine's core in Creusot and Verus, and check
+# that the Verus copy holds the shipped code (scripts/rust-proof-check.sh)
+proof-rust:
+    scripts/rust-proof-check.sh all
+
+# Rust lane negative control: planted bugs must fail both provers (slow)
+proof-rust-mutants:
+    scripts/rust-proof-check.sh mutants
