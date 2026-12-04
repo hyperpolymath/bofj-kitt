@@ -18,6 +18,10 @@
 proof-check-all:
     scripts/proof-check.sh all
 
+# Install the bounded CakeML proof profile into a new Linux x86-64 prefix
+setup-local-proof prefix:
+    sh tools/proof-toolchain/setup-local-proof.sh "$1"
+
 # Check Idris2 proofs
 proof-check-idris2:
     scripts/proof-check.sh idris2

@@ -125,11 +125,11 @@ proofs.
 
 === Building & running
 
-There is nothing to build yet — the implementation language is chosen at
-M3. The link:Justfile[`+Justfile+`] exposes the estate’s task surface
-(session commands, CRG grading, changelog, governance checks); product
-`+build+`/`+test+`/`+run+` recipes are wired once the kit’s first
-capability lands (M2–M3).
+The link:docs/onboarding/QUICKSTART-USER.adoc[Start Locally guide] shows how
+to install a bounded CakeML proof profile on Linux x86-64 and replay a
+known valid witness and its altered counterpart. The
+link:Justfile[`+Justfile+`] also exposes the estate's session, grading,
+changelog and governance tasks.
 
 The environment tooling is runnable today, in POSIX shell with a small Rust
 engine that `+provers.sh+` builds on first use:
