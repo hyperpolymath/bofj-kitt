@@ -44,22 +44,22 @@ obligation of this repository:
 |R1
 |Bash quoting: `sh_quote` accepts exactly the values with no single quote and no newline, and then returns `'value'`, which bash reads back as the value. Used for every value `provers.sh render` writes into the setup script.
 |Creusot, Verus
-|`PROVEN` (session)
+|`PROVEN` (CI)
 
 |R2
 |Input validators: `is_hex64` (64 lowercase hex digits), `is_hostname` (the allowlist hostname grammar, stated byte by byte, label lengths through a recursive `label_run`), `url_host_end` (the host of an `https://` URL).
 |Creusot, Verus
-|`PROVEN` (session)
+|`PROVEN` (CI)
 
 |R3
 |Doctor status and exit mapping: only the exact word `PRESENT` counts as present and `DRIFT` as drift, any other status counts as unavailable, a full counter saturates instead of overflowing, and the exit code is 1 on any drift, else 3 on anything unavailable, else 0.
 |Creusot, Verus
-|`PROVEN` (session)
+|`PROVEN` (CI)
 
 |R4
 |KYAML lexical layer: whitespace and `#`-comment skipping (every skipped byte is whitespace or inside a comment, and it stops at the first other byte), `\u` escapes (exactly four hex digits, with their value), surrogate pairs (a pair encodes a scalar value in U+10000..U+10FFFF) and the I-JSON integer range.
 |Creusot, Verus
-|`PROVEN` (session)
+|`PROVEN` (CI)
 
 |R5
 |The KYAML reader's recursive descent (`kyaml.rs`: mappings, sequences, strings, scalars), built on R4. Transitional: kyq replaces it once pinned.
@@ -103,10 +103,33 @@ How the evidence fits together:
   loop terminates (`decreases`); the Creusot proofs are of partial
   correctness, since the functions carry no termination contract there.
 
-"(session)": the results were taken in an agent session on 2026-12-02 with
-`scripts/rust-proof-check.sh all` and `mutants`, with Creusot 0.15.0 and
-Verus 0.2026.11.29.f823b28 (pins in the script). They are not CI receipts
-yet: no workflow runs the Rust provers. The equivalence tests do run in CI, as part of the engine's unit tests.
+"(CI)": `.github/workflows/rust-proofs.yml` runs
+`scripts/rust-proof-check.sh all` on pull requests to `main` and pushes to
+`main` that touch the core, the engine, the script or the workflow (the
+same path filter applies to both), with Creusot 0.15.0 and Verus 0.2026.11.29.f823b28 (pins in the
+script, checked exactly). Creusot replays the committed certificates
+(`core/why3find.proofs`); a replay miss falls back to a full search, which
+decides. Receipts:
+
+* run 47836749300, the push to `main` at `5510c20` (the merged #159),
+  cold install (cache miss; Creusot 9 min 10 s, job 10.6 min): creusot PASS
+  (certificates replayed: `Proved (13 files)`), verus PASS
+  (`24 verified, 0 errors`), equiv PASS. This is the receipt on `main`;
+* run 47833005543 on `230974d` (GitHub's merge of #159 head `b30da0e`
+  into `main`), whose tree is the tree merged to `main` as `5510c20`
+  (both tree `d7cf3ee`), cached install (job 1.5 min):
+  creusot PASS (certificates replayed: `Proved (13 files)`), verus PASS
+  (`24 verified, 0 errors`), equiv PASS. It is the same tree, tested before the merge;
+* run 47828628965 on `be979ac` (GitHub's merge of #159 head `77f10fc`
+  into `main`), an earlier tree of #159 (before its review
+  fixes to the proof script and the engine's `jcs` command), cold install
+  (Creusot 6 min 45 s, job 8.2 min): creusot, verus and equiv PASS. It
+  shows the cold install works; it is not a receipt for the merged tree.
+
+The mutants negative control is wired into the workflow (weekly, Monday
+03:17 UTC, and on manual dispatch) but has not run in CI yet; until it does, its evidence is the
+session run of 2026-12-07 (both provers prove the unmodified core; each
+rejects 11 of 11 planted bugs).
 
 == Template proof files
 
@@ -256,4 +279,5 @@ not a registered Agda library, set `AGDA_STDLIB` to its source directory.
 |2026-11-09 |Rewritten for PROOF-POLICY §5 and §8. Template obligations withdrawn (no ABI, FFI or typed API here). Session results and the fixture and owned-elsewhere tables added. |Claude Code
 |2026-11-30 |Template proof results retaken with pinned Agda, Coq, Lean and Idris2; Lean and 5 Idris2 template files repaired; summary names the Rust `provers` engine. |Claude Code
 |2026-12-02 |Rust lane: `provers-core` with obligations R1 to R4 proven in Creusot and Verus, R5 tested; ledger, evidence and commands added. |Claude Code
+|2026-12-07 |Rust lane R1 to R4 move from session results to CI receipts (`rust-proofs.yml`, #159: run 47836749300 on `main` at `5510c20`, and run 47833005543 on the same tree before the merge); the mutants control is wired but stays a session result until its first CI run. |Claude Code
 |===
