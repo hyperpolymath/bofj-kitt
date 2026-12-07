@@ -111,11 +111,13 @@ script, checked exactly). Creusot replays the committed certificates
 (`core/why3find.proofs`); a replay miss falls back to a full search, which
 decides. Receipts (#159):
 
-* run 47833005543 on `b30da0e`, the tree merged to `main` as `5510c20`
-  (`git diff b30da0e 5510c20` is empty), cached install (job 1.5 min):
+* run 47833005543 on `230974d` (GitHub's merge of #159 head `b30da0e`
+  into `main`), whose tree is the tree merged to `main` as `5510c20`
+  (both tree `d7cf3ee`), cached install (job 1.5 min):
   creusot PASS (certificates replayed: `Proved (13 files)`), verus PASS
   (`24 verified, 0 errors`), equiv PASS. This is the receipt for R1 to R4;
-* run 47828628965 on `77f10fc`, an earlier tree of #159 (before its review
+* run 47828628965 on `be979ac` (GitHub's merge of #159 head `77f10fc`
+  into `main`), an earlier tree of #159 (before its review
   fixes to the proof script and the engine's `jcs` command), cold install
   (Creusot 6 min 45 s, job 8.2 min): creusot, verus and equiv PASS. It
   shows the cold install works; it is not a receipt for the merged tree.
