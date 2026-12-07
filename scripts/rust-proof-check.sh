@@ -8,14 +8,19 @@
 # src/lib.rs, which carries a Pearlite and a Verus contract set on one code.
 #
 #   rust-proof-check.sh LEG...
-#   LEG: creusot | verus | equiv | mutants | all
+#   LEG: creusot | verus | equiv | mutants | certify | all
 #
 #   creusot  cargo creusot on src/lib.rs (Pearlite contracts; Why3 with
-#            Alt-Ergo, Z3, CVC5 and CVC4 through why3find)
+#            Alt-Ergo, Z3, CVC5 and CVC4 through why3find). It first replays
+#            the committed certificates (core/why3find.proofs); if they do
+#            not replay, a full search decides, and a pass says to certify
+#   certify  search afresh and rewrite core/why3find.proofs (JCS), keeping
+#            only certificates that replay in a clean copy
 #   verus    verus on src/lib.rs (its verus_spec contracts)
 #   equiv    cargo test: the core behaves as the engine code it replaced
-#   mutants  negative control: each planted bug in the shared code must
-#            make both provers fail (slow: about a minute per mutant)
+#   mutants  negative control (full search, no certificates): each planted
+#            bug in the shared code must make both provers fail (slow:
+#            about a minute per mutant)
 #   all      creusot verus equiv (not mutants)
 #
 # Each leg reports PASS, FAIL, DRIFT or UNAVAILABLE. A prover that is not on
@@ -50,7 +55,7 @@ usage() {
 legs=()
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        creusot|verus|equiv|mutants) legs+=("$1"); shift ;;
+        creusot|verus|equiv|mutants|certify) legs+=("$1"); shift ;;
         all) legs+=(creusot verus equiv); shift ;;
         *) usage ;;
     esac
@@ -83,6 +88,9 @@ copy_core() {  # copy_core <dest>: the core's sources, without build output
     # why3find's project file: the Creusot package, the four solvers Creusot
     # installs, and the tactics and limits `cargo creusot init` writes.
     printf '%s\n' '{"depth":6,"drivers":[],"fast":0.2,"packages":["creusot"],"provers":["alt-ergo","z3","cvc5","cvc4"],"tactics":["compute_specified","split_vc"],"time":1,"warnoff":["unused_variable","axiom_abstract"]}' > "$1/why3find.json"
+    # The committed proof certificates (why3find.proofs/, one JCS file per
+    # function), which `cargo creusot --replay` checks without a search.
+    if [ -d "$core/why3find.proofs" ]; then cp -R "$core/why3find.proofs" "$1/"; fi
 }
 
 # Tool presence and version; prints nothing and returns 0 when usable.
@@ -112,10 +120,12 @@ verus_ok() {
 # Each run prints its outcome: proved; rejected (the prover ran and found an
 # unproved goal); or broken (a build, setup or tool failure, so nothing was
 # checked). Only "rejected" counts as a prover catching a mutant.
-creusot_outcome() {  # creusot_outcome <dir>
-    (cd "$1" && cargo creusot > "$1/creusot.log" 2>&1) || true
-    if grep -q '^Proved' "$1/creusot.log"; then echo proved
-    elif grep -q 'unproved file' "$1/creusot.log"; then echo rejected
+creusot_outcome() {  # creusot_outcome <dir> [--replay]
+    # --replay: re-run only the solver calls the certificates record.
+    local d="$1"; shift
+    (cd "$d" && cargo creusot "$@" > "$d/creusot.log" 2>&1) || true
+    if grep -q '^Proved' "$d/creusot.log"; then echo proved
+    elif grep -q 'unproved file' "$d/creusot.log"; then echo rejected
     else echo broken; fi
 }
 verus_outcome() {  # verus_outcome <dir>
@@ -129,13 +139,53 @@ for leg in "${legs[@]}"; do
     case "$leg" in
         creusot)
             creusot_ok || continue
-            copy_core "$work/creusot"
+            # Fast path: replay the committed certificates. Replay is not fully
+            # deterministic (a goal a solver closed in the search can miss in
+            # replay), so a miss is not a verdict: a full search decides.
+            replay=none
+            if [ -d "$core/why3find.proofs" ]; then
+                copy_core "$work/replay"
+                replay="$(creusot_outcome "$work/replay" --replay)"
+            fi
+            if [ "$replay" = proved ]; then
+                report creusot PASS "certificates replayed: $(grep '^Proved' "$work/replay/creusot.log")"
+                continue
+            fi
+            copy_core "$work/creusot"; rm -rf "$work/creusot/why3find.proofs"
             if [ "$(creusot_outcome "$work/creusot")" = proved ]; then
-                report creusot PASS "$(grep '^Proved' "$work/creusot/creusot.log")"
+                note="full search: $(grep '^Proved' "$work/creusot/creusot.log")"
+                if [ "$replay" != none ]; then
+                    note="$note; the certificates did not replay ($replay), so run rust-proof-check.sh certify"
+                    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+                        echo "::warning title=Creusot certificates::the committed certificates did not replay; the full search proved the core. Run scripts/rust-proof-check.sh certify."
+                    fi
+                fi
+                report creusot PASS "$note"
             else
                 report creusot FAIL "unproved goals or a build error:"
                 grep -v '^ *[0-9]*: \|^ *at ' "$work/creusot/creusot.log" | tail -n 30 | sed 's/^/         /'
             fi ;;
+        certify)
+            creusot_ok || continue
+            # Search afresh, keep the certificates only once they replay in a
+            # clean copy (up to three searches), then store them JCS-canonical.
+            kept=""
+            for attempt in 1 2 3; do
+                d="$work/certify$attempt"; copy_core "$d"; rm -rf "$d/why3find.proofs"
+                [ "$(creusot_outcome "$d")" = proved ] || break
+                r="$work/recheck$attempt"; copy_core "$r"; rm -rf "$r/why3find.proofs"
+                cp -R "$d/why3find.proofs" "$r/"
+                if [ "$(creusot_outcome "$r" --replay)" = proved ]; then kept="$d"; break; fi
+            done
+            if [ -z "$kept" ]; then
+                report certify FAIL "no search produced certificates that replay (or the search failed):"
+                grep -v '^ *[0-9]*: \|^ *at ' "$d/creusot.log" | tail -n 20 | sed 's/^/         /'
+                continue
+            fi
+            "$repo_root/tools/proof-toolchain/provers.sh" jcs "$kept"/why3find.proofs/*.json
+            rm -rf "$core/why3find.proofs"
+            cp -R "$kept/why3find.proofs" "$core/"
+            report certify PASS "$(find "$core/why3find.proofs" -name '*.json' | wc -l | tr -d ' ') certificates written to tools/proof-toolchain/provers/core/why3find.proofs (search $attempt; they replay)" ;;
         verus)
             verus_ok || continue
             copy_core "$work/verus"
@@ -180,7 +230,7 @@ for leg in "${legs[@]}"; do
             to+=('    -9007199254740992 <= n && n < 9007199254740992')
             # Baseline: the unmodified core must prove in both provers, or no
             # rejection below means anything.
-            copy_core "$work/baseline"
+            copy_core "$work/baseline"; rm -rf "$work/baseline/why3find.proofs"
             bc="$(creusot_outcome "$work/baseline")"; bv="$(verus_outcome "$work/baseline")"
             if [ "$bc" != proved ] || [ "$bv" != proved ]; then
                 report mutants FAIL "the unmodified core is not proved (creusot $bc, verus $bv); no mutant was run"
@@ -188,7 +238,7 @@ for leg in "${legs[@]}"; do
             fi
             total=${#from[@]}; by_creusot=0; by_verus=0; problems=""
             for k in "${!from[@]}"; do
-                n=$((k + 1)); d="$work/mutant$n"; copy_core "$d"
+                n=$((k + 1)); d="$work/mutant$n"; copy_core "$d"; rm -rf "$d/why3find.proofs"
                 for f in "$d/src/lib.rs"; do
                     FROM="${from[$k]}" TO="${to[$k]}" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$f"
                     if cmp -s "$f" "${f/$d/$core}"; then

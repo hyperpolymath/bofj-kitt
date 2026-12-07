@@ -23,11 +23,14 @@ for tool in bash sed grep cp mkdir mktemp rm head tail cat perl cmp dirname; do
 done
 
 # STUB_CREUSOT_VERSION / STUB_VERUS_VERSION set the reported versions;
-# STUB_FAIL names a prover whose proof fails.
+# STUB_FAIL names a prover whose proof fails; STUB_REPLAY=miss makes only the
+# certificate replay miss (the full search still proves).
 cat > "$work/stubs/cargo" <<'SH'
 #!/bin/sh
 case "$1 $2" in
   "creusot version") echo "cargo-creusot ${STUB_CREUSOT_VERSION:-0.15.0}"; exit 0 ;;
+  "creusot --replay") [ "${STUB_FAIL:-}" = creusot ] || [ "${STUB_REPLAY:-}" = miss ] && { echo "Error: 1 unproved file"; exit 1; }
+              echo "Proved (13 files) ✔"; exit 0 ;;
   "creusot ") [ "${STUB_FAIL:-}" = creusot ] && { echo "Error: 1 unproved file"; exit 1; }
               echo "Proved (14 files) ✔"; exit 0 ;;
   "test --quiet") [ "${STUB_FAIL:-}" = equiv ] && exit 101; exit 0 ;;
@@ -84,6 +87,21 @@ for leg in creusot verus equiv; do
     STUB_FAIL=$leg run 1 "$work/stubs:$work/sysbin" "$leg"
     has "^$leg *FAIL"
 done
+
+# Creusot replays the committed certificates; a replay miss falls back to a
+# full search, which decides, and the pass says to re-certify.
+run 0 "$work/stubs:$work/sysbin" creusot
+has '^creusot  PASS        certificates replayed'
+STUB_REPLAY=miss run 0 "$work/stubs:$work/sysbin" creusot
+has '^creusot  PASS        full search: .*did not replay (rejected), so run rust-proof-check.sh certify'
+
+# certify keeps nothing when the search fails, and leaves the committed
+# certificates as they were.
+certs="$repo_root/tools/proof-toolchain/provers/core/why3find.proofs"
+before="$(cat "$certs"/*.json | cksum)"
+STUB_FAIL=creusot run 1 "$work/stubs:$work/sysbin" certify
+has '^certify  FAIL'
+[ "$(cat "$certs"/*.json | cksum)" = "$before" ] || fail "certify changed the certificates after a failed search"
 
 # Mutants first need the unmodified core proved; a failing baseline stops
 # them, so a broken prover can never pass as a rejection.

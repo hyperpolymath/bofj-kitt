@@ -92,7 +92,7 @@ fn jcs_line(v: &Value) -> Result<String, String> {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: provers [--root DIR] doctor [--json] [--env ID] [--timeout SECS] [--setup-report FILE]\n       provers [--root DIR] render [--check] [--out DIR]"
+        "usage: provers [--root DIR] doctor [--json] [--env ID] [--timeout SECS] [--setup-report FILE]\n       provers [--root DIR] render [--check] [--out DIR]\n       provers jcs [--check] FILE..."
     );
     ExitCode::from(2)
 }
@@ -235,6 +235,52 @@ fn cmd_render(ctx: &Ctx, rest: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `jcs [--check] FILE...`: rewrite each file as JCS-canonical I-JSON with one
+/// final newline (the estate's form for every .json), or with --check only
+/// report the files that are not in that form. Exit 1 when --check finds one,
+/// 2 on a file that is not I-JSON at all.
+fn cmd_jcs(args: &[String]) -> ExitCode {
+    let (check, files) = match args.first().map(String::as_str) {
+        Some("--check") => (true, &args[1..]),
+        _ => (false, args),
+    };
+    if files.is_empty() {
+        return usage();
+    }
+    let mut off = 0;
+    for f in files {
+        match jcs_file(Path::new(f), check) {
+            Ok(true) => {}
+            Ok(false) => {
+                eprintln!("NOT JCS {f}: run provers.sh jcs {f}");
+                off += 1;
+            }
+            Err(e) => return fail("provers jcs", format!("{f}: {e}")),
+        }
+    }
+    if off > 0 {
+        return ExitCode::from(1);
+    }
+    ExitCode::SUCCESS
+}
+
+/// Whether `path` already holds its JCS line. Unless `check_only`, a file
+/// that does not is rewritten in that form (and true is returned).
+fn jcs_file(path: &Path, check_only: bool) -> Result<bool, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let v = ijson_jcs::parse_json_bytes(&bytes, ijson_jcs::JsonMode::Strict)
+        .map_err(|e| e.to_string())?;
+    let line = jcs_line(&v)?;
+    if line.as_bytes() == bytes.as_slice() {
+        return Ok(true);
+    }
+    if check_only {
+        return Ok(false);
+    }
+    std::fs::write(path, &line).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut root = PathBuf::from(".");
@@ -244,6 +290,10 @@ fn main() -> ExitCode {
         }
         root = PathBuf::from(args.remove(1));
         args.remove(0);
+    }
+    // jcs reads only the files it is given, not the manifests.
+    if args.first().map(String::as_str) == Some("jcs") {
+        return cmd_jcs(&args[1..]);
     }
     let Some(cmd) = args.first().cloned() else {
         return usage();
@@ -317,6 +367,29 @@ mod tests {
                 .unwrap();
         assert_eq!(jcs_line(&back).unwrap(), line, "JCS round trip");
         assert_eq!(rec["setup"]["present"], false);
+    }
+
+    #[test]
+    fn jcs_rewrites_pretty_json_and_check_reports_it() {
+        let dir = std::env::temp_dir().join(format!("provers-jcs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("cert.json");
+        // A why3find certificate as why3find writes it.
+        let pretty = "{\n  \"profile\": [],\n  \"proofs\": {\n    \"Coma\": {\n      \"vc_b\": { \"prover\": \"z3\", \"time\": 0.05 },\n      \"vc_a\": { \"prover\": \"alt-ergo\", \"time\": 0.014 }\n    }\n  }\n}\n";
+        std::fs::write(&f, pretty).unwrap();
+        assert!(!jcs_file(&f, true).unwrap(), "pretty JSON passed --check");
+        assert_eq!(
+            std::fs::read_to_string(&f).unwrap(),
+            pretty,
+            "--check wrote"
+        );
+        assert!(jcs_file(&f, false).unwrap());
+        let want = "{\"profile\":[],\"proofs\":{\"Coma\":{\"vc_a\":{\"prover\":\"alt-ergo\",\"time\":0.014},\"vc_b\":{\"prover\":\"z3\",\"time\":0.05}}}}\n";
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), want);
+        assert!(jcs_file(&f, true).unwrap(), "canonical file failed --check");
+        std::fs::write(&f, "{\"a\":1,\"a\":2}").unwrap();
+        assert!(jcs_file(&f, true).is_err(), "duplicate keys accepted");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+#
+# Rust proofs: checks provers-core (tools/proof-toolchain/provers/core) with
+# both Rust provers of the PROOF-POLICY Rust lane, through
+# scripts/rust-proof-check.sh, at the pins named in that script.
+#
+# * proofs: on pull requests and pushes to main that touch the core, the
+#   engine, the script or this workflow. Creusot replays the committed
+#   certificates (core/why3find.proofs); if they do not replay, a full search
+#   decides and the job warns to re-certify. Verus checks the same source.
+#   equiv runs the equivalence tests.
+# * mutants: the negative control (every planted bug must fail both provers),
+#   weekly and on demand; about ten minutes.
+#
+# Creusot installs through opam (its creusot-deps.opam pins Why3, why3find
+# and the solvers), about five minutes cold. The install is cached, keyed on
+# the pinned Creusot commit and the runner image; a restored install is
+# re-checked by the script, which fails as DRIFT unless `cargo creusot
+# version` is exactly the pin. A pull request writes only to its own branch
+# scope, so it cannot replace the install main restores. Verus is a release
+# asset fetched and checked against its SHA-256 on every run.
+#
+# The two "Provide" steps are the only install steps: once
+# hyperpolymath/prover-images publishes a digest-pinned rust-provers image,
+# they give way to `container: ghcr.io/...@sha256:...` and the receipt can
+# name the image (PROOF-POLICY §8.2).
+name: Rust proofs
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/proof-toolchain/provers/**'
+      - 'scripts/rust-proof-check.sh'
+      - 'tests/rust_proof_check_test.sh'
+      - '.github/workflows/rust-proofs.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/proof-toolchain/provers/**'
+      - 'scripts/rust-proof-check.sh'
+      - 'tests/rust_proof_check_test.sh'
+      - '.github/workflows/rust-proofs.yml'
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CREUSOT_TAG: v0.15.0
+  CREUSOT_COMMIT: fd4d85b2c237ef93147e99f6a0c04acfc89a6a17
+  CREUSOT_TOOLCHAIN: nightly-2026-08-03
+  VERUS_VERSION: 0.2026.11.29.f823b28
+  VERUS_SHA256: 1cb9ec46bb68674a46697f1abb50b2471eda7bd91604cc5fca616821678acb16
+  VERUS_TOOLCHAIN: 1.100.0
+
+jobs:
+  proofs:
+    name: Creusot and Verus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Creusot install cache
+        id: creusot-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.local/share/creusot
+            ~/.config/creusot
+            ~/.cargo/bin/cargo-creusot
+            ~/.rustup/toolchains/nightly-2026-08-03-x86_64-unknown-linux-gnu
+          key: creusot-${{ env.CREUSOT_COMMIT }}-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04
+
+      - name: Provide Creusot (pinned)
+        env:
+          HIT: ${{ steps.creusot-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          if [ "$HIT" != true ]; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q --no-install-recommends opam rsync libzmq3-dev
+            git clone -q --depth 1 --branch "$CREUSOT_TAG" https://github.com/creusot-rs/creusot.git "$RUNNER_TEMP/creusot"
+            test "$(git -C "$RUNNER_TEMP/creusot" rev-parse HEAD)" = "$CREUSOT_COMMIT"
+            grep -q "channel = \"$CREUSOT_TOOLCHAIN\"" "$RUNNER_TEMP/creusot/rust-toolchain"
+            # The toolchain Creusot's rust-toolchain file names, with its components.
+            rustup toolchain install "$CREUSOT_TOOLCHAIN" --profile minimal --component rustfmt,rustc-dev,llvm-tools
+            opam init -y -q --bare --disable-sandboxing
+            # Creusot's own CI setting: skips the Why3 GTK IDE and its system packages.
+            opam --cli=2.1 var --global in-creusot-ci=true
+            (cd "$RUNNER_TEMP/creusot" && ./INSTALL) > "$RUNNER_TEMP/creusot-install.log" 2>&1 ||
+              { tail -n 60 "$RUNNER_TEMP/creusot-install.log"; exit 1; }
+            opam clean --all-switches --download-cache --logs --repo-cache || true
+          fi
+          cargo creusot version
+          echo "Creusot: $(( $(date +%s) - t0 )) s (cache hit: ${HIT:-false})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Provide Verus (pinned, SHA-256 checked)
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$VERUS_TOOLCHAIN" --profile minimal
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$RUNNER_TEMP/verus.zip" \
+            "https://github.com/verus-lang/verus/releases/download/release%2F${VERUS_VERSION}/verus-${VERUS_VERSION}-x86-linux.zip"
+          echo "${VERUS_SHA256}  $RUNNER_TEMP/verus.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/verus.zip" -d "$RUNNER_TEMP/verus"
+          echo "$RUNNER_TEMP/verus/verus-x86-linux" >> "$GITHUB_PATH"
+
+      - name: Certificates are JCS-canonical
+        if: github.event_name != 'schedule'
+        run: tools/proof-toolchain/provers.sh jcs --check tools/proof-toolchain/provers/core/why3find.proofs/*.json
+
+      - name: Prove (creusot, verus, equiv)
+        if: github.event_name != 'schedule'
+        run: |
+          set -o pipefail
+          scripts/rust-proof-check.sh all | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Negative control (mutants)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -o pipefail
+          scripts/rust-proof-check.sh mutants | tee -a "$GITHUB_STEP_SUMMARY"

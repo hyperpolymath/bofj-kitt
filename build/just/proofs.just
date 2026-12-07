@@ -54,3 +54,8 @@ proof-rust:
 # Rust lane negative control: planted bugs must fail both provers (slow)
 proof-rust-mutants:
     scripts/rust-proof-check.sh mutants
+
+# Rust lane: search afresh and rewrite the Creusot proof certificates
+# (core/why3find.proofs, JCS) that CI replays; run after changing the core
+proof-rust-certify:
+    scripts/rust-proof-check.sh certify
