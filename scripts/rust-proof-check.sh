@@ -191,7 +191,18 @@ for leg in "${legs[@]}"; do
             # Stage beside the committed set, then swap; the old set stays in
             # place until the new one is complete, and comes back on failure.
             new="$core/why3find.proofs.new"; old="$core/why3find.proofs.old"
-            rm -rf "$new" "$old"
+            # A backup left by an interrupted run is the committed set: put it
+            # back if the set is missing, and never delete it while both exist.
+            if [ -d "$old" ]; then
+                if [ ! -d "$core/why3find.proofs" ]; then
+                    mv "$old" "$core/why3find.proofs" ||
+                        { report certify FAIL "could not restore the backup $old"; continue; }
+                else
+                    report certify FAIL "both why3find.proofs and why3find.proofs.old exist (an interrupted certify); keep the right one by hand, then rerun"
+                    continue
+                fi
+            fi
+            rm -rf "$new"
             if ! cp -R "$kept/why3find.proofs" "$new"; then
                 rm -rf "$new"
                 report certify FAIL "could not stage the new certificates; the committed set is unchanged"
