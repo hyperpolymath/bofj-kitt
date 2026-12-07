@@ -109,13 +109,17 @@ How the evidence fits together:
 same path filter applies to both), with Creusot 0.15.0 and Verus 0.2026.11.29.f823b28 (pins in the
 script, checked exactly). Creusot replays the committed certificates
 (`core/why3find.proofs`); a replay miss falls back to a full search, which
-decides. Receipts (#159):
+decides. Receipts:
 
+* run 47836749300, the push to `main` at `5510c20` (the merged #159),
+  cold install (cache miss; Creusot 9 min 10 s, job 10.6 min): creusot PASS
+  (certificates replayed: `Proved (13 files)`), verus PASS
+  (`24 verified, 0 errors`), equiv PASS. This is the receipt on `main`;
 * run 47833005543 on `230974d` (GitHub's merge of #159 head `b30da0e`
   into `main`), whose tree is the tree merged to `main` as `5510c20`
   (both tree `d7cf3ee`), cached install (job 1.5 min):
   creusot PASS (certificates replayed: `Proved (13 files)`), verus PASS
-  (`24 verified, 0 errors`), equiv PASS. This is the receipt for R1 to R4;
+  (`24 verified, 0 errors`), equiv PASS. It is the same tree, tested before the merge;
 * run 47828628965 on `be979ac` (GitHub's merge of #159 head `77f10fc`
   into `main`), an earlier tree of #159 (before its review
   fixes to the proof script and the engine's `jcs` command), cold install
@@ -275,5 +279,5 @@ not a registered Agda library, set `AGDA_STDLIB` to its source directory.
 |2026-11-09 |Rewritten for PROOF-POLICY §5 and §8. Template obligations withdrawn (no ABI, FFI or typed API here). Session results and the fixture and owned-elsewhere tables added. |Claude Code
 |2026-11-30 |Template proof results retaken with pinned Agda, Coq, Lean and Idris2; Lean and 5 Idris2 template files repaired; summary names the Rust `provers` engine. |Claude Code
 |2026-12-02 |Rust lane: `provers-core` with obligations R1 to R4 proven in Creusot and Verus, R5 tested; ledger, evidence and commands added. |Claude Code
-|2026-12-07 |Rust lane R1 to R4 move from session results to CI receipts (`rust-proofs.yml`, #159: run 47833005543 on the merged tree); the mutants control is wired but stays a session result until its first CI run. |Claude Code
+|2026-12-07 |Rust lane R1 to R4 move from session results to CI receipts (`rust-proofs.yml`, #159: run 47836749300 on `main` at `5510c20`, and run 47833005543 on the same tree before the merge); the mutants control is wired but stays a session result until its first CI run. |Claude Code
 |===
