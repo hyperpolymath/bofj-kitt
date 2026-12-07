@@ -3,5 +3,6 @@
 verif/
 .why3find/
 why3find.json
-why3find.proofs
 _creusot_erasure/
+why3find.proofs.new/
+why3find.proofs.old/
