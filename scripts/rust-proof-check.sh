@@ -173,18 +173,42 @@ for leg in "${legs[@]}"; do
             for attempt in 1 2 3; do
                 d="$work/certify$attempt"; copy_core "$d"; rm -rf "$d/why3find.proofs"
                 [ "$(creusot_outcome "$d")" = proved ] || break
+                # Canonicalise before the replay, so the files kept are the files
+                # that replayed (and still JCS afterwards: replay does not write).
                 r="$work/recheck$attempt"; copy_core "$r"; rm -rf "$r/why3find.proofs"
                 cp -R "$d/why3find.proofs" "$r/"
-                if [ "$(creusot_outcome "$r" --replay)" = proved ]; then kept="$d"; break; fi
+                "$repo_root/tools/proof-toolchain/provers.sh" jcs "$r"/why3find.proofs/*.json
+                if [ "$(creusot_outcome "$r" --replay)" = proved ] &&
+                    "$repo_root/tools/proof-toolchain/provers.sh" jcs --check "$r"/why3find.proofs/*.json; then
+                    kept="$r"; break
+                fi
             done
             if [ -z "$kept" ]; then
                 report certify FAIL "no search produced certificates that replay (or the search failed):"
                 grep -v '^ *[0-9]*: \|^ *at ' "$d/creusot.log" | tail -n 20 | sed 's/^/         /'
                 continue
             fi
-            "$repo_root/tools/proof-toolchain/provers.sh" jcs "$kept"/why3find.proofs/*.json
-            rm -rf "$core/why3find.proofs"
-            cp -R "$kept/why3find.proofs" "$core/"
+            # Stage beside the committed set, then swap; the old set stays in
+            # place until the new one is complete, and comes back on failure.
+            new="$core/why3find.proofs.new"; old="$core/why3find.proofs.old"
+            rm -rf "$new" "$old"
+            if ! cp -R "$kept/why3find.proofs" "$new"; then
+                rm -rf "$new"
+                report certify FAIL "could not stage the new certificates; the committed set is unchanged"
+                continue
+            fi
+            if [ -d "$core/why3find.proofs" ] && ! mv "$core/why3find.proofs" "$old"; then
+                rm -rf "$new"
+                report certify FAIL "could not move the committed certificates aside; they are unchanged"
+                continue
+            fi
+            if ! mv "$new" "$core/why3find.proofs"; then
+                [ ! -d "$old" ] || mv "$old" "$core/why3find.proofs"
+                rm -rf "$new"
+                report certify FAIL "could not install the new certificates; the previous set is restored"
+                continue
+            fi
+            rm -rf "$old"
             report certify PASS "$(find "$core/why3find.proofs" -name '*.json' | wc -l | tr -d ' ') certificates written to tools/proof-toolchain/provers/core/why3find.proofs (search $attempt; they replay)" ;;
         verus)
             verus_ok || continue

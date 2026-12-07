@@ -33,6 +33,7 @@ on:
     paths:
       - 'tools/proof-toolchain/provers/**'
       - 'scripts/rust-proof-check.sh'
+      - 'tools/proof-toolchain/provers.sh'
       - 'tests/rust_proof_check_test.sh'
       - '.github/workflows/rust-proofs.yml'
   push:
@@ -40,6 +41,7 @@ on:
     paths:
       - 'tools/proof-toolchain/provers/**'
       - 'scripts/rust-proof-check.sh'
+      - 'tools/proof-toolchain/provers.sh'
       - 'tests/rust_proof_check_test.sh'
       - '.github/workflows/rust-proofs.yml'
   schedule:

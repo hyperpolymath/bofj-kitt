@@ -277,7 +277,19 @@ fn jcs_file(path: &Path, check_only: bool) -> Result<bool, String> {
     if check_only {
         return Ok(false);
     }
-    std::fs::write(path, &line).map_err(|e| e.to_string())?;
+    // Write beside the file, then rename over it: a failed write (a full
+    // disk, say) leaves the original as it was.
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".jcs-tmp");
+    let tmp = PathBuf::from(tmp);
+    if let Err(e) = std::fs::write(&tmp, &line) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })?;
     Ok(true)
 }
 
