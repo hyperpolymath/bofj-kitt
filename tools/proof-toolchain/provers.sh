@@ -14,6 +14,10 @@
 #       Render each environment class's setup script, allowlist and
 #       environment variable names into tools/environments/rendered/.
 #       --check exits 1 when a committed file differs from the manifests.
+#   provers.sh jcs [--check] FILE...
+#       Rewrite each file as JCS-canonical I-JSON with one final newline, the
+#       form every .json here takes; --check only reports files not in it
+#       (exit 1). Relative FILE paths are read from the caller's directory.
 #   provers.sh install
 #       Not built. Owner decision 2026-11-12: always-needed tools are
 #       preinstalled by the class's rendered setup script; nothing installs
@@ -29,7 +33,7 @@ root=$(cd "$here/../.." && pwd)
 crate="$here/provers"
 
 case "${1:-}" in
-    doctor|render) ;;
+    doctor|render|jcs) ;;
     install)
         echo "provers.sh install: not built; see the owner decision of 2026-11-12 in this script's header" >&2
         exit 2 ;;
