@@ -8,7 +8,13 @@ honest pre-alpha scaffold to a working, dogfooded kit.
 == Current Status
 
 Pre-alpha. Identity, governance, and CI are truthful and green; there is no
-product code yet. See
+product code yet. The environment tooling exists and runs, and its
+byte-level core (`provers-core`) is proven in Creusot and Verus, with CI
+receipts and a weekly negative control (`docs/status/PROOF-STATUS.adoc`).
+A defensible alpha is drafted (`docs/status/ALPHA-CHECKLIST.adoc`,
+`docs/status/ALPHA-RELEASE-NOTES.adoc`) but not tagged: the owner cuts and
+signs tags. The handover of 2026-12-08 is in `docs/handover/2026-12-08.adoc`.
+See
 `docs/reports/audit/repo-assessment-2026-07-16.adoc` for the assessment that
 established this baseline.
 
@@ -58,6 +64,12 @@ established this baseline.
 * [x] Isabelle2026 preinstalled by the setup script from a pinned SHA-256 (2026-11-14): 1.41 GB download, 2.7 GB unpacked, about 1 m 34 s added to a build in a measured container. Both Isabelle hosts are on the allowlist for a Limited fallback, which was not tested.
 * [x] Owner decision (2026-11-14): Isabelle belongs in the default setup script. A saved-setup test supports it: a brand-new session on the unchanged Default environment logged "Restored saved setup" (about 1.5 s) and did not rerun the script, so the install cost is paid once per setup-script change, not per session. Not yet measured: how long a saved setup lives, and the restore time with Isabelle's 2.7 GB in the snapshot.
 * [ ] Owner: paste the merged `rendered/agent-session/setup.sh` (now with Isabelle) into the Default environment's Setup script; the first session after that rebuilds the saved setup.
+* [x] The engine's byte-level checks moved into `provers-core` and proven in Creusot and Verus (#152, owner decision 2026-12-02): obligations R1 to R4 `PROVEN`, R5 `TESTED`.
+* [x] Rust proofs in CI (`rust-proofs.yml`, #159): pinned Creusot and Verus, certificate replay with a full-search fallback, receipts on `main` from 2026-12-07.
+* [x] The mutants negative control runs in CI (weekly and on manual dispatch); first receipts on 2026-12-13 and 2026-12-14, 11 of 11 rejected by each prover.
+* [x] The template proof files are checked in CI by four checkers and an escape-hatch scan (#153).
+* [ ] Owner: cut and sign `v0.3.0-alpha.1` on `9c1c5d8`, the merge commit of #146 (see `docs/status/ALPHA-CHECKLIST.adoc`), and decide on `release.yml`. Outside this repository: `v0.1.2` on `proven-cicd-and-workflows` commit `9009d1d`.
+* [ ] Owner: the "Mirror to Git Forges" secrets above are still missing; the job failed on every push to `main` checked up to 2026-12-07 (`5510c20` and the three commits before it).
 * [ ] Owner: the setup script's `standing-rules` item (2026-11-19) points every new session at the estate standing rules; the URL is final but resolves only once standards#1677 merges (owner merges). Paste the script once #138 is merged (the hub proposes the environment update).
 * [ ] Set an elan default for the preinstalled Lean 4.13.0, so a bare `lean` works outside a project.
 * [ ] Install the remaining 32 tools the script does not install (why3, verus, Kani, hol4 and others; kyq, deed and k9 are the other 3 of the 35 `UNAVAILABLE`, declared on purpose), each as a pinned, hash-checked download.

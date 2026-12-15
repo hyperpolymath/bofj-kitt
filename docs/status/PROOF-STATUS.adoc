@@ -126,10 +126,18 @@ decides. Receipts:
   (Creusot 6 min 45 s, job 8.2 min): creusot, verus and equiv PASS. It
   shows the cold install works; it is not a receipt for the merged tree.
 
-The mutants negative control is wired into the workflow (weekly, Monday
-03:17 UTC, and on manual dispatch) but has not run in CI yet; until it does, its evidence is the
-session run of 2026-12-07 (both provers prove the unmodified core; each
-rejects 11 of 11 planted bugs).
+The mutants negative control runs in CI weekly (scheduled for Monday
+03:17 UTC; GitHub may start a scheduled run late) and on manual dispatch.
+It first checks that both provers prove the unmodified core, then plants 11
+bugs and expects each prover to reject every one. Receipts, both on `main`
+at `0450eb2` with a cached install:
+
+* run 49058429512 (manual dispatch, 2026-12-13): creusot, verus and equiv
+  PASS, then mutants PASS (creusot rejected 11 of 11, verus 11 of 11);
+* run 49371871547 (the weekly schedule, started 2026-12-14 19:23 UTC):
+  mutants PASS (creusot rejected 11 of 11, verus 11 of 11). A scheduled
+  run does only the negative control: its baseline check is the proof of
+  the unmodified core, so the prove step is skipped there.
 
 == Template proof files
 
@@ -280,4 +288,5 @@ not a registered Agda library, set `AGDA_STDLIB` to its source directory.
 |2026-11-30 |Template proof results retaken with pinned Agda, Coq, Lean and Idris2; Lean and 5 Idris2 template files repaired; summary names the Rust `provers` engine. |Claude Code
 |2026-12-02 |Rust lane: `provers-core` with obligations R1 to R4 proven in Creusot and Verus, R5 tested; ledger, evidence and commands added. |Claude Code
 |2026-12-07 |Rust lane R1 to R4 move from session results to CI receipts (`rust-proofs.yml`, #159: run 47836749300 on `main` at `5510c20`, and run 47833005543 on the same tree before the merge); the mutants control is wired but stays a session result until its first CI run. |Claude Code
+|2026-12-15 |The mutants negative control moves from a session result to CI receipts (run 49058429512, manual dispatch; run 49371871547, weekly schedule; both on `main` at `0450eb2`, 11 of 11 rejected by each prover). |Claude Code
 |===
