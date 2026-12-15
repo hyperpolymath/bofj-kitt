@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 # === DUST (Recovery & Rollback) ===
-# Source: Dustfile.a2ml
+# Source: Dustfile (an a2ml contractile, removed 2026-12-15: a2ml is deprecated)
 
 # List available dust recovery actions
 dust-status:
@@ -18,7 +18,7 @@ dust-source-rollback:
 
 
 # === INTEND (Declared Future Intent) ===
-# Source: Intentfile.a2ml
+# Source: Intentfile (an a2ml contractile, removed 2026-12-15: a2ml is deprecated)
 
 # Display declared future intents
 intend-list:
@@ -30,7 +30,7 @@ intend-list:
 
 
 # === MUST (Physical State Checks) ===
-# Source: Mustfile.a2ml
+# Source: Mustfile (an a2ml contractile, removed 2026-12-15: a2ml is deprecated)
 
 # Run all must checks
 must-check: must-license-present must-readme-present must-spdx-headers must-no-banned-files
@@ -54,7 +54,7 @@ must-no-banned-files:
 
 
 # === TRUST (Integrity & Provenance Verification) ===
-# Source: Trustfile.a2ml
+# Source: Trustfile (an a2ml contractile, removed 2026-12-15: a2ml is deprecated)
 
 # Run all trust verifications
 trust-verify: trust-license-content trust-no-secrets-committed trust-container-images-pinned

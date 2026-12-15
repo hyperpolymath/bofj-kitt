@@ -8,6 +8,18 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 === [Unreleased]
 
+==== Removed
+
+* All 106 `.a2ml` files (the owner ruled a2ml deprecated across the estate
+  on 2026-12-08), the `validate-a2ml.sh` hook and its pre-commit entry, and the
+  recipes that only served a2ml: `state-touch`, `state-phase`,
+  `validate-state` and `groove-setup`. Other recipes, the k9 examples, the
+  root allowlist, `.gitattributes`, `MUST.contractile` and the live guidance
+  docs no longer refer to a2ml. Project state lives in `docs/status/`. The
+  estate workflows that still check for a2ml (`openssf-compliance.yml`,
+  `rhodibot.yml`, `dogfood-gate.yml`) are left for the estate source to
+  change.
+
 ==== Fixed
 
 * `verification/proofs/lean4/ApiTypes.lean` did not check under Lean 4.13.0

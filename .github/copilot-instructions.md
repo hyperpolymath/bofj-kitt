@@ -6,8 +6,8 @@
 
 ## Before Writing Code
 
-- Read `0-AI-MANIFEST.a2ml` in the repo root for canonical file locations.
-- State files (.a2ml) live in `.machine_readable/` ONLY, never the root.
+- Read `CLAUDE.md` in the repo root for the rules agents follow here.
+- Never add `.a2ml` files: a2ml is deprecated across the estate.
 
 ## License
 
@@ -46,6 +46,5 @@
 
 ## State Files
 
-Never create these in the repo root:
-STATE.a2ml, META.a2ml, ECOSYSTEM.a2ml, AGENTIC.a2ml, NEUROSYM.a2ml, PLAYBOOK.a2ml.
-They belong in `.machine_readable/` only.
+Project state lives in `docs/status/` (READINESS, ROADMAP, PROOF-STATUS).
+Do not create a2ml state files anywhere.

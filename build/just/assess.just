@@ -50,12 +50,6 @@ self-assess:
         fi
     done
 
-    if [ -d ".machine_readable/descriptiles" ]; then
-        echo "  ✓ .machine_readable/descriptiles/ — KEEP (SCM checkpoint files)"
-    else
-        echo "  ✗ .machine_readable/descriptiles/ — MISSING (RSR violation!)"
-    fi
-
     if [ -d ".github/workflows" ]; then
         WF_COUNT=$(ls .github/workflows/*.yml 2>/dev/null | wc -l)
         echo "  ✓ .github/workflows/ — KEEP ($WF_COUNT workflows, RSR CI/CD)"
@@ -76,16 +70,10 @@ self-assess:
     fi
 
 
-    if $HAS_API && [ -f ".machine_readable/integrations/groove.a2ml" ]; then
-        PORT=$(grep '(port ' .machine_readable/integrations/groove.a2ml 2>/dev/null | sed 's/.*(port \([0-9]*\)).*/\1/')
-        if [ "$PORT" = "0" ]; then
-            echo "  ⚠ groove.a2ml — Port not assigned. Run 'just groove-setup'."
-        else
-            echo "  ✓ groove.a2ml — KEEP (Groove discovery on port $PORT)"
-        fi
+    if $HAS_API && [ -f ".well-known/groove/manifest.json" ]; then
+        echo "  ✓ .well-known/groove/manifest.json — KEEP (Groove discovery)"
     elif $HAS_API; then
-        echo "  ✗ groove.a2ml — MISSING. Your project has an API but no Groove manifest."
-        echo "    → Run 'just groove-setup' to enable snap-on/snap-off discovery."
+        echo "  ✗ .well-known/groove/manifest.json — MISSING. Your project has an API but no Groove manifest."
     fi
 
     if $HAS_CONTAINER && [ -d "container" ]; then
@@ -138,12 +126,6 @@ self-assess:
         echo "    ready for automated maintenance when the fleet arrives."
     fi
 
-    if [ -d ".machine_readable/agent_instructions" ]; then
-        echo "  ◆ agent_instructions/ — AI agent methodology config."
-        echo "    Guides Claude/Gemini/etc on how to work in this repo."
-        echo "    No cost to keep. Improves AI assistance quality."
-    fi
-
     if [ -d "docs/governance" ]; then
         echo "  ◆ docs/governance/ — TSDM, CRG, maintenance checklists."
         echo "    Not needed for solo projects. Essential when you add contributors."
@@ -194,9 +176,6 @@ verify:
     check_file "LICENSE"
     check_either "CONTRIBUTING.md" "CONTRIBUTING.adoc"
     check_either "README.adoc" "README.md"
-    check_file ".machine_readable/descriptiles/STATE.a2ml"
-    check_file ".machine_readable/descriptiles/META.a2ml"
-    check_file ".machine_readable/descriptiles/ECOSYSTEM.a2ml"
     check_either "CHANGELOG.md" "CHANGELOG.adoc"
 
     # Check at least 1 workflow exists
