@@ -74,7 +74,7 @@ prover-images.
   pin or the core changed; read its log before anything else.
 . When kyq has a pinned release that passes its tests, replace the
   transitional KYAML reader (R5) and retire its ledger row.
-. Publish `wiki/` to the forge wiki (`docs/wikis/README.adoc` says how).
+. Publish `wiki/` to the forge wiki (the steps are in `wiki/For-Maintainers.md`).
 
 == Where things are
 

@@ -35,3 +35,15 @@ The SessionStart hook configures commit signing in cloud sessions. `.claude/sign
 ## Releases
 
 The owner cuts and signs tags. The alpha is drafted in `docs/status/ALPHA-CHECKLIST.adoc` and `docs/status/ALPHA-RELEASE-NOTES.adoc`.
+
+## The wiki
+
+This wiki's source is `/wiki` in the repository, as BerryWiki Markdown pages. `/wiki` is on the root allowlist by the owner's decision of 2026-12-08. Each page starts with a hidden `<!-- berrywiki ... -->` block (`id`, `parent`, `position`, `kind`, `tags`); the `parent` ids form the tree rooted at [[Home]]. No sidebar generator is in this repository yet, so keep `_Sidebar.md` in step with the tree by hand.
+
+To publish to the forge wiki (`bofj-kitt.wiki.git`, a separate repository):
+
+```sh
+git clone https://github.com/hyperpolymath/bofj-kitt.wiki.git
+cp bofj-kitt/wiki/*.md bofj-kitt.wiki/
+cd bofj-kitt.wiki && git add -A && git commit -m "docs(wiki): sync from /wiki" && git push
+```

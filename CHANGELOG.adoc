@@ -74,7 +74,7 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 * The handover of 2026-12-08 (`docs/handover/2026-12-08.adoc`) and the
   project wiki as BerryWiki pages under `/wiki` (for users, maintainers,
   developers and theorists), with `wiki/` on the root allowlist by the
-  owner's decision and a pointer in `docs/wikis/README.adoc`. The mutants
+  owner's decision; the publishing steps are in `wiki/For-Maintainers.md`. The mutants
   negative control now has CI receipts in `docs/status/PROOF-STATUS.adoc`
   (runs 49058429512 and 49371871547; 11 of 11 rejected by each prover).
   README, ROADMAP and `CLAUDE.md` record the proven core and its CI.
