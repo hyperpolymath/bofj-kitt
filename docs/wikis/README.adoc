@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Project Wiki
+:toc: preamble
+
+The project wiki is a BerryWiki notebook. Its source is the `/wiki`
+directory at the repository root, not this directory. This file only points
+there. The layout follows the estate's BerryWiki convention, as in
+`hyperpolymath/snifs`.
+
+== Format
+
+* Each page is a Markdown file in `/wiki`. Its first content is a hidden
+  `<!-- berrywiki ... -->` block with the page's `id`, `parent`,
+  `position`, `kind` and `tags`.
+* The `parent` ids form the page tree, rooted at `Home`.
+* Pages link to each other with `[[Page-Name]]`.
+* `_Sidebar.md` follows the tree. No generator is in this repository yet, so
+  keep it in step with the tree by hand.
+* Prose is licensed CC-BY-SA-4.0.
+
+Documentation inside the repository stays AsciiDoc. Only the wiki is
+Markdown, because the forge wiki renders Markdown. `/wiki` is on the root
+allowlist (`.machine_readable/root-allow.txt`) by the owner's decision of
+2026-12-08.
+
+== Sections
+
+* *For users*: what the kit does today; `doctor`, `render`, witness replay.
+* *For maintainers*: CI gates, the environment, signing, mirrors, releases.
+* *For developers*: repository map, rules, testing, changing the proven core.
+* *For theorists*: the proof ledger, the Rust lane, evidence, reproducing.
+* *Glossary* and *Status and open items*.
+
+== Publishing to the forge wiki
+
+The forge wiki (`bofj-kitt.wiki.git`) is a separate repository, not
+attached to agent sessions. To publish, copy the pages over and push:
+
+[source,bash]
+----
+git clone https://github.com/hyperpolymath/bofj-kitt.wiki.git
+cp bofj-kitt/wiki/*.md bofj-kitt.wiki/
+cd bofj-kitt.wiki && git add -A && git commit -m "docs(wiki): sync from /wiki" && git push
+----
+
+Facts in the wiki must match `docs/status/PROOF-STATUS.adoc` and
+`CHANGELOG.adoc` on `main`. When they disagree, those files win and the wiki
+is fixed.

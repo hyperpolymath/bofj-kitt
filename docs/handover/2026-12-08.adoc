@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Handover — bofj-kitt, 2026-12-08
+:toc: preamble
+
+Handover requested on 2026-12-08 for the pause until the following week.
+The facts below were checked against GitHub and the CI logs on 2026-12-15.
+When this note disagrees with `docs/status/PROOF-STATUS.adoc` or
+`CHANGELOG.adoc` on `main`, those files win.
+
+== State
+
+* *Stage:* pre-alpha. There is no product code yet; the environment tooling
+  (`tools/`) exists and runs. See `docs/status/ROADMAP.adoc`.
+* *Alpha:* drafted, not tagged. The checklist and draft release notes are
+  `docs/status/ALPHA-CHECKLIST.adoc` and
+  `docs/status/ALPHA-RELEASE-NOTES.adoc`.
+* *Proofs:* the census has a denominator of 5 obligations: 4 `PROVEN` (R1
+  to R4, in Creusot and in Verus, with CI receipts) and 1 `TESTED` (R5, the
+  transitional KYAML reader). The 12 executable functions of `provers-core`
+  are proven in both provers: Creusot reports `Proved (13 files)`, Verus
+  `24 verified, 0 errors`.
+* *Negative control:* runs in CI. Each prover rejects 11 of 11 planted bugs
+  (runs 49058429512 and 49371871547, on `main` at `0450eb2`).
+* *Unpushed work:* none. Every local branch matched `origin` when this note
+  was written.
+
+== Work in this stretch (all merged by the owner)
+
+[cols="1,4", options="header"]
+|===
+|PR |What it did
+
+|#146 |Repaired the proof lanes, hardened the escape-hatch scan, and drafted
+the defensible alpha.
+|#147, #148 |Brought `actions.lock` back in sync, and pinned the Proven
+umbrella gate to `v0.1.2` with the stamped lock gate.
+|#150 |Kept only the Dependabot ecosystems this repository has.
+|#152 |Proved the engine core (`provers-core`) in Creusot and Verus.
+|#153 |Checked the template proof files in CI (four checkers and a scan).
+|#159 |Ran Creusot and Verus in CI (`rust-proofs.yml`), with certificate
+replay, a search fallback, a `certify` leg and the weekly mutants control.
+|#160 |Advanced the estate audit pin to fix the `just` installer.
+|#162 |Recorded the CI receipts for R1 to R4 in PROOF-STATUS.
+|prover-images #5 |Added a `rust-provers` image (Creusot and Verus) to
+prover-images.
+|===
+
+== Owner actions
+
+. *Mirror secrets.* Add the SSH private keys for the git forges and
+  `RADICLE_KEY`. Without them, "Mirror to Git Forges" fails on every push
+  to `main` ("The ssh-private-key argument is empty"). This likely applies
+  to every estate repository that mirrors.
+. *Tags.* Cut and sign `v0.3.0-alpha.1` on `9c1c5d8` (the merge commit of
+  #146). Outside this repository, cut `v0.1.2` on `proven-cicd-and-workflows`
+  commit `9009d1d`. Decide what `release.yml` should do.
+. *Licence metadata.* Answer the open review thread on #159. It was left
+  open because licence edits are not automated.
+. *Branches.* Delete the merged branches if you want them gone (none were
+  deleted).
+. *a2ml.* You ruled on 2026-12-08 that a2ml is deprecated and should be
+  nowhere in the estate. This repository still tracks 106 `.a2ml` files, among them
+  `0-AI-MANIFEST.a2ml` at the root, 34 under `.machine_readable/` and 45
+  under `docs/`.
+  Removing them is an estate-wide job, and deletions are yours to approve,
+  so none were removed here.
+. *Deed.* The handover request asked for the `chora.deed` `(status)` and
+  `(maturity)` clauses. This repository has no `chora.deed`, and the `deed`
+  tool is `UNAVAILABLE` (no pinned release), so no deed was written.
+
+== Next steps
+
+. Keep watching the weekly mutants run. A failure there means a prover, a
+  pin or the core changed; read its log before anything else.
+. When kyq has a pinned release that passes its tests, replace the
+  transitional KYAML reader (R5) and retire its ledger row.
+. Publish `wiki/` to the forge wiki (`docs/wikis/README.adoc` says how).
+
+== Where things are
+
+* Proof ledger and receipts: `docs/status/PROOF-STATUS.adoc`
+* Proof script: `scripts/rust-proof-check.sh` (legs: creusot, verus, equiv,
+  mutants, certify, all)
+* Proof CI: `.github/workflows/rust-proofs.yml`
+* Environment tooling: `tools/proof-toolchain/provers.sh`,
+  `tools/environments/README.adoc`
+* Rules for agents: `CLAUDE.md`
+* Wiki pages: `wiki/`

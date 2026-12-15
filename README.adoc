@@ -22,6 +22,15 @@ records what it actually has installed, and renders the settings an owner
 applies to the environment (a setup script, a network allowlist and
 variable names) instead of anyone hand-writing them. See
 link:tools/environments/README.adoc[tools/environments].
+
+The tooling's byte-level checks live in a small Rust core, `+provers-core+`
+(`+tools/proof-toolchain/provers/core+`), proven in two provers, Creusot
+and Verus. CI re-proves it on every relevant change
+(link:.github/workflows/rust-proofs.yml[`+rust-proofs.yml+`]). A weekly
+negative control plants 11 bugs, and each prover rejects all 11. The
+proof census, with its denominator, is in
+link:docs/status/PROOF-STATUS.adoc[PROOF-STATUS]: 5 obligations, 4
+`+PROVEN+` and 1 `+TESTED+`.
 ____
 
 '''''
@@ -122,6 +131,9 @@ installs anything.
 * link:verification/[`+verification/+`] — a five-prover verification
 skeleton (Idris2, Coq, Lean4, Agda, TLA+) awaiting product-specific
 proofs.
+* link:wiki/[`+wiki/+`] — the project wiki as BerryWiki Markdown pages
+(for users, maintainers, developers and theorists), staged for the forge
+wiki; see link:docs/wikis/README.adoc[docs/wikis].
 
 === Building & running
 
