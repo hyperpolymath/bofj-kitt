@@ -64,11 +64,12 @@ the workflows requiring a2ml, and added the template's no-a2ml gate.
 . *Licence metadata.* Answer the open review thread on #159. It was left
   open because licence edits are not automated.
 . *Branches.* Done (2026-12-15): the merged branches are deleted.
-. *a2ml.* Done in #167 (2026-12-16). Two leftovers are yours: the empty
-  `.machine_readable/*.a2ml` stanza in the REUSE file
-  `.machine_readable/compliance/reuse/dep5` (licence metadata), and
-  `report_format = "a2ml"` in `.machine_readable/contractiles/bust/bust.ncl`
-  (no runner here to test a replacement).
+. *a2ml.* Done in #167 (2026-12-16). The two leftovers (the empty
+  `.machine_readable/*.a2ml` stanza in the REUSE `dep5`, and the orphan
+  `bust.ncl`) are done in #169: the stanza is removed and `bust.ncl` is
+  replaced by the template contractile set (`_base.ncl`, six runners, six
+  `<verb>.k9.ncl` declarations for bofj-kitt). The declarations are policy
+  text written from this repository's own docs: please review them.
 . *Deed.* The handover request asked for the `chora.deed` `(status)` and
   `(maturity)` clauses. This repository has no `chora.deed`, and the `deed`
   tool is `UNAVAILABLE` (no pinned release), so no deed was written.
@@ -81,6 +82,12 @@ the workflows requiring a2ml, and added the template's no-a2ml gate.
   transitional KYAML reader (R5) and retire its ledger row.
 . After a change to `wiki/`, republish it to the forge wiki (the steps are
   in `wiki/For-Maintainers.md`).
+. Build the contractile CLI. It has never been built (the template's README
+  says so), so nothing executes the declarations yet. Until then each probe
+  was run by hand; of 57, 50 exit 0 and 7 are declared with a status that
+  says why (4 SPDX headers missing, 6 non-canonical or unparsable `.json`,
+  container images unpinned, Verus not on PATH in sessions, and two future
+  intents). Details: `docs/handover/2026-12-16-sonnet-restart.adoc`.
 . Optional: SonarQube flags 5 style warnings (rule S7688, `[[` over `[`) in
   `scripts/check-no-a2ml.sh`. It is a verbatim copy of rsr-template-repo's
   script, so fix it there first and copy it back.
