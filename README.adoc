@@ -112,8 +112,9 @@ Full detail: docs/status/ROADMAP.adoc.
 * link:session/[`+session/+`] — session-protocol dispatcher (integration
 layer over the central `+standards+` repo).
 * link:.machine_readable/[`+.machine_readable/+`] — machine-readable
-state, AI manifests, contractiles, and estate metadata (`+CLADE.a2ml+`
-holds this repo’s registry identity).
+bot directives, contractiles, k9 contracts and compliance metadata. The
+a2ml files that used to live here were removed on 2026-12-15 (a2ml is
+deprecated across the estate).
 * link:.github/workflows/[`+.github/workflows/+`] — estate governance CI
 (root-shape, OpenSSF compliance, dogfood gate, Hypatia scan, Scorecard,
 secret scanner, BoJ build trigger, multi-forge mirror).

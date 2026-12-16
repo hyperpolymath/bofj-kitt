@@ -59,7 +59,7 @@ verify-template:
     FOUND=0
 
     # Check for double-brace placeholder patterns
-    HITS=$(grep -rn '{{'{{'}}[A-Z_]*{{'}}'}}' --include="*.adoc" --include="*.md" --include="*.a2ml" \
+    HITS=$(grep -rn '{{'{{'}}[A-Z_]*{{'}}'}}' --include="*.adoc" --include="*.md" \
            --include="*.scm" --include="*.toml" --include="*.yml" --include="*.yaml" \
            . 2>/dev/null | grep -v 'node_modules\|\.git/' | grep -v 'PLACEHOLDERS.adoc' || true)
     if [ -n "$HITS" ]; then
@@ -74,20 +74,6 @@ verify-template:
         echo "⚠ Justfile still references 'rsr-template-repo' — update project name"
         FOUND=1
     fi
-
-    # Check for port 0 in Groove manifest
-    if grep -q '(port 0)' .machine_readable/integrations/groove.a2ml 2>/dev/null; then
-        echo "⚠ Groove manifest has port 0 — run 'just groove-setup' to assign a port"
-        FOUND=1
-    fi
-
-    # Check for empty SCM files
-    for f in .machine_readable/descriptiles/STATE.a2ml .machine_readable/descriptiles/META.a2ml .machine_readable/descriptiles/ECOSYSTEM.a2ml; do
-        if [ -f "$f" ] && grep -q '{{'{{'}}' "$f" 2>/dev/null; then
-            echo "⚠ $f still has template placeholders"
-            FOUND=1
-        fi
-    done
 
     if [ $FOUND -eq 0 ]; then
         echo "✓ No template placeholders found — project is properly customised."

@@ -139,6 +139,13 @@ at `0450eb2` with a cached install:
   run does only the negative control: its baseline check is the proof of
   the unmodified core, so the prove step is skipped there.
 
+These receipts still cover `main` at `ed6b32d` (2026-12-16): the proof
+inputs (`tools/proof-toolchain/provers/`, `provers.sh`,
+`scripts/rust-proof-check.sh`, its test and `rust-proofs.yml`) are
+unchanged since `0450eb2` (`git diff 0450eb2 ed6b32d` over those paths is
+empty), so no proof run was triggered in between. The next scheduled run is
+Monday 2026-12-21.
+
 == Template proof files
 
 These files come from the RSR template and prove nothing about this
@@ -289,4 +296,5 @@ not a registered Agda library, set `AGDA_STDLIB` to its source directory.
 |2026-12-02 |Rust lane: `provers-core` with obligations R1 to R4 proven in Creusot and Verus, R5 tested; ledger, evidence and commands added. |Claude Code
 |2026-12-07 |Rust lane R1 to R4 move from session results to CI receipts (`rust-proofs.yml`, #159: run 47836749300 on `main` at `5510c20`, and run 47833005543 on the same tree before the merge); the mutants control is wired but stays a session result until its first CI run. |Claude Code
 |2026-12-15 |The mutants negative control moves from a session result to CI receipts (run 49058429512, manual dispatch; run 49371871547, weekly schedule; both on `main` at `0450eb2`, 11 of 11 rejected by each prover). |Claude Code
+|2026-12-16 |Noted that the receipts on `0450eb2` still cover `main` at `ed6b32d`: no proof input changed in between (the a2ml removal, #167, touched none). |Claude Code
 |===

@@ -24,7 +24,7 @@ tags:
 
 - POSIX shell or Rust only: no Python, TypeScript, ReScript, Go or Nix.
 - Every `.json` is JCS-canonical with a final newline; YAML is KYAML.
-- No new a2ml: it is deprecated across the estate.
+- No a2ml: it is deprecated across the estate, and this repository's files were removed on 2026-12-15.
 - The status words are `PRESENT`, `DRIFT` and `UNAVAILABLE`, and nothing else.
 
 ## Testing
