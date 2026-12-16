@@ -90,7 +90,7 @@ digest.
 
 == Open PRs
 
-* The draft PR for `chore/contractiles-from-template` (this branch). The owner
+* #169, the draft PR for `chore/contractiles-from-template` (this branch). The owner
   asked for it to be merged once CI is green. It has not run CI yet.
 
 == Next (in order, all asked for by the owner)
