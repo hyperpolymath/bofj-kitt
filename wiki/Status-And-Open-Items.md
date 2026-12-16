@@ -17,6 +17,6 @@ Open items, all the owner's:
 1. Add the git forges' SSH keys and `RADICLE_KEY`, so mirroring stops failing.
 2. Cut and sign `v0.3.0-alpha.1`, and decide what `release.yml` should do.
 3. Answer the licence-metadata review thread on #159.
-4. Remove the deprecated a2ml files (an estate-wide job).
+4. Remove the a2ml checks from the estate source (rsr-template-repo and the reusable workflows); this repository's a2ml files were removed on 2026-12-15.
 
 The latest handover note is `docs/handover/2026-12-08.adoc`. The roadmap is `docs/status/ROADMAP.adoc`.

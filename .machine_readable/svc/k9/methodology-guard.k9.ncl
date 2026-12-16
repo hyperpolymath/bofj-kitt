@@ -3,8 +3,7 @@ K9!
 # Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
 #
 # K9 Validator: Methodology Guard
-# Checks that agent work respects methodology constraints declared in
-# agent_instructions/methodology.a2ml.
+# Checks that agent work respects the methodology ceilings below.
 #
 # Usage: k9 validate methodology-guard
 
@@ -53,20 +52,6 @@ let methodology_guard = {
       pattern = "assert_total",
       ceiling_key = "methodology.divergent-invariants.assert-total-ceiling",
       default_ceiling = 0,
-    },
-
-    state_not_template = {
-      description = "STATE.a2ml must not contain template placeholders",
-      severity = "warning",
-      file = ".machine_readable/descriptiles/STATE.a2ml",
-      reject_patterns = ["{{PLACEHOLDER}}", "BOFJ_KITT", "rsr-template-repo"],
-    },
-
-    coverage_updated = {
-      description = "coverage.a2ml should be updated within 30 days",
-      severity = "info",
-      file = ".machine_readable/agent_instructions/coverage.a2ml",
-      staleness_days = 30,
     },
   },
 }

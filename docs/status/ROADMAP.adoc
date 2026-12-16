@@ -31,7 +31,7 @@ established this baseline.
 * [ ] Restore a full SECURITY policy once PGP material exists (none in repo or estate canon; owner to generate a key; the root SECURITY policy carries the real contact).
 * [x] Curate template-authored docs (live guidance retargeted; historical records kept; onboarding quickstarts wait on M3).
 * [x] Independent conduct contact (George Booden, Open University) named in `.github/CODE_OF_CONDUCT.md`; the owner confirmed on 2026-11-13 that he agreed.
-* [x] Local hooks: `install.sh`, `pre-push` and the fail-closed `scan-secrets.sh` ported from rsr-template-repo. Deferred, not done: the template's `validate-deed.sh` and canonical-validator `validate-k9.sh`. They need a matching `dogfood-gate.yml` (otherwise the K9 lane would skip silently in CI) and a decision on the shrink-only A2ML legacy ledger for the 106 `.a2ml` files (kyX, ruling D313).
+* [x] Local hooks: `install.sh`, `pre-push` and the fail-closed `scan-secrets.sh` ported from rsr-template-repo. Deferred, not done: the template's `validate-deed.sh` and canonical-validator `validate-k9.sh`. They need a matching `dogfood-gate.yml` (otherwise the K9 lane would skip silently in CI) and a decision on the shrink-only A2ML legacy ledger for the 106 `.a2ml` files (kyX, ruling D313). The ledger question is moot: the owner ruled a2ml deprecated (2026-12-08), and all 106 files were removed on 2026-12-15.
 
 === M2 — Product spec
 * [x] Define precisely what a developer-environment "extension" is for this kit: a declarative profile (owner decision 2026-11-14; `docs/specification/PRODUCT-SPEC.adoc`, ADR 0004). Draft for owner review.
@@ -41,7 +41,7 @@ established this baseline.
 * [ ] Resolve the four discrepancies the spec found (D1 to D4: the Groove manifest shape, wrong standards links, the `boj-build.yml` request path, the ADR numbering). Each needs an owner-chosen resolution. D3 now calls `ssg_build` (owner choice 2026-11-19) with `session_id` from the `BOJ_SSG_SESSION_ID` repository variable and reports the real HTTP status and reply; it is untested against a real server, and how a session is created is unknown (a question for the boj-server owners); D1, D2 and D4 are not changed yet.
 
 === M3 — Language & scaffolding
-* [ ] Choose the implementation language from the allowed set in `.machine_readable/anchors/ANCHOR.a2ml`.
+* [ ] Choose the implementation language. The removed `ANCHOR.a2ml` allowed Rust, Idris2, Scheme, Shell and Just; `CLAUDE.md` currently restricts this repository to POSIX shell and Rust.
 * [ ] Add a root build manifest; wire `Justfile` `build`/`test`/`run` to it.
 * [ ] Re-add a real `.github/workflows/e2e.yml` (the template placeholder was removed at M0).
 * [ ] `rust-ci.yml` activates automatically if the language is Rust.
@@ -73,7 +73,7 @@ established this baseline.
 * [ ] Owner: the setup script's `standing-rules` item (2026-11-19) points every new session at the estate standing rules; the URL is final but resolves only once standards#1677 merges (owner merges). Paste the script once #138 is merged (the hub proposes the environment update).
 * [ ] Set an elan default for the preinstalled Lean 4.13.0, so a bare `lean` works outside a project.
 * [ ] Install the remaining 32 tools the script does not install (why3, verus, Kani, hol4 and others; kyq, deed and k9 are the other 3 of the 35 `UNAVAILABLE`, declared on purpose), each as a pinned, hash-checked download.
-* [ ] Per-capability unit + integration tests; record counts in `.machine_readable/descriptiles/STATE.a2ml`.
+* [ ] Per-capability unit + integration tests; record counts in `docs/status/READINESS.adoc`.
 * [ ] Replace the placeholder fuzz README with a real harness.
 * [ ] Replace the generic template proofs under `verification/` with product proofs.
 

@@ -57,11 +57,11 @@ bofj-kitt/
 ├── src/abi/              # Idris2 ABI definitions (if applicable)
 ├── tests/                # Test suite
 ├── docs/                 # Documentation
-├── .machine_readable/    # Checkpoint files (STATE, META, ECOSYSTEM)
+├── .machine_readable/    # Bot directives, contractiles, k9 contracts
 ├── Justfile              # Task runner recipes
 ├── guix.scm              # Guix environment
 ├── flake.guix             # Guix environment (fallback)
-└── 0-AI-MANIFEST.a2ml    # AI agent entry point
+└── CLAUDE.md             # Rules for AI agents
 ----
 
 == Key Recipes
@@ -101,7 +101,7 @@ If using an AI assistant, load the warmup context first:
 just llm-context    # Outputs role-appropriate context
 ----
 
-Or read `0-AI-MANIFEST.a2ml` and `.claude/CLAUDE.md` directly.
+Or read `CLAUDE.md` directly.
 
 == Get Help
 

@@ -26,9 +26,8 @@
 
 ### As Applicable
 
-- [ ] `.machine_readable/descriptiles/STATE.a2ml` updated (if project state changed)
-- [ ] `.machine_readable/descriptiles/ECOSYSTEM.a2ml` updated (if integrations changed)
-- [ ] `.machine_readable/descriptiles/META.a2ml` updated (if architectural decisions changed)
+- [ ] `docs/status/` updated (READINESS, ROADMAP or PROOF-STATUS, if project state changed)
+- [ ] An ADR added under `docs/decisions/` (if architectural decisions changed)
 - [ ] Documentation updated for user-facing changes
 - [ ] `TOPOLOGY.md` updated (if architecture changed)
 - [ ] `CHANGELOG` or release notes updated
