@@ -33,6 +33,13 @@ jobs:
       - name: AsciiDoc by default (no .md under docs/)
         run: bash scripts/check-no-md-in-docs.sh .
 
+      # .a2ml is retired estate-wide (owner ruling 2026-12-08); the check and its
+      # self-test are copied from rsr-template-repo.
+      - name: No .a2ml files
+        run: bash scripts/check-no-a2ml.sh .
+      - name: No-a2ml gate self-test (planted positives must fail)
+        run: bash tests/workflows/check_no_a2ml_test.sh
+
       # Rendered environment settings are never hand-edited: this fails when
       # tools/environments/rendered/ drifts from the manifests, and checks
       # doctor's PRESENT/DRIFT/UNAVAILABLE reporting with stub tools.
