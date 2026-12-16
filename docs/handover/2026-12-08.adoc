@@ -3,7 +3,8 @@
 :toc: preamble
 
 Handover requested on 2026-12-08 for the pause until the following week.
-The facts below were checked against GitHub and the CI logs on 2026-12-15.
+The facts below were checked against GitHub and the CI logs on 2026-12-15,
+and updated on 2026-12-16 after #163, #164 and #167 merged.
 When this note disagrees with `docs/status/PROOF-STATUS.adoc` or
 `CHANGELOG.adoc` on `main`, those files win.
 
@@ -21,10 +22,12 @@ When this note disagrees with `docs/status/PROOF-STATUS.adoc` or
   `24 verified, 0 errors`.
 * *Negative control:* runs in CI. Each prover rejects 11 of 11 planted bugs
   (runs 49058429512 and 49371871547, on `main` at `0450eb2`).
-* *Unpushed work:* none. Every local branch matched `origin` when this note
-  was written.
+* *a2ml:* gone. All 106 files and their tooling were removed in #167, and
+  `estate-rules.yml` now fails CI on any `.a2ml` file.
+* *Wiki:* published to the forge wiki and identical to `wiki/` on `main`.
+* *Unpushed work:* none. `main` is the only branch, here and on GitHub.
 
-== Work in this stretch (all merged by the owner)
+== Work in this stretch (all merged)
 
 [cols="1,4", options="header"]
 |===
@@ -43,6 +46,10 @@ replay, a search fallback, a `certify` leg and the weekly mutants control.
 |#162 |Recorded the CI receipts for R1 to R4 in PROOF-STATUS.
 |prover-images #5 |Added a `rust-provers` image (Creusot and Verus) to
 prover-images.
+|#163 |Bumped `softprops/action-gh-release` to 3.0.5 (Dependabot).
+|#164 |This handover note, the wiki pages and the mutants CI receipts.
+|#167 |Removed all 106 `.a2ml` files and the tooling that served them, stopped
+the workflows requiring a2ml, and added the template's no-a2ml gate.
 |===
 
 == Owner actions
@@ -56,14 +63,12 @@ prover-images.
   commit `9009d1d`. Decide what `release.yml` should do.
 . *Licence metadata.* Answer the open review thread on #159. It was left
   open because licence edits are not automated.
-. *Branches.* Delete the merged branches if you want them gone (none were
-  deleted).
-. *a2ml.* You ruled on 2026-12-08 that a2ml is deprecated and should be
-  nowhere in the estate. This repository still tracks 106 `.a2ml` files, among them
-  `0-AI-MANIFEST.a2ml` at the root, 34 under `.machine_readable/` and 45
-  under `docs/`.
-  Removing them is an estate-wide job, and deletions are yours to approve,
-  so none were removed here.
+. *Branches.* Done (2026-12-15): the merged branches are deleted.
+. *a2ml.* Done in #167 (2026-12-16). Two leftovers are yours: the empty
+  `.machine_readable/*.a2ml` stanza in the REUSE file
+  `.machine_readable/compliance/reuse/dep5` (licence metadata), and
+  `report_format = "a2ml"` in `.machine_readable/contractiles/bust/bust.ncl`
+  (no runner here to test a replacement).
 . *Deed.* The handover request asked for the `chora.deed` `(status)` and
   `(maturity)` clauses. This repository has no `chora.deed`, and the `deed`
   tool is `UNAVAILABLE` (no pinned release), so no deed was written.
@@ -74,7 +79,11 @@ prover-images.
   pin or the core changed; read its log before anything else.
 . When kyq has a pinned release that passes its tests, replace the
   transitional KYAML reader (R5) and retire its ledger row.
-. Publish `wiki/` to the forge wiki (the steps are in `wiki/For-Maintainers.md`).
+. After a change to `wiki/`, republish it to the forge wiki (the steps are
+  in `wiki/For-Maintainers.md`).
+. Optional: SonarQube flags 5 style warnings (rule S7688, `[[` over `[`) in
+  `scripts/check-no-a2ml.sh`. It is a verbatim copy of rsr-template-repo's
+  script, so fix it there first and copy it back.
 
 == Where things are
 
