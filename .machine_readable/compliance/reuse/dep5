@@ -13,11 +13,6 @@ Files: .editorconfig .gitignore .gitattributes .tool-versions .mailmap
 Copyright: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
 License: MPL-2.0
 
-# Machine-readable state files
-Files: .machine_readable/*.a2ml
-Copyright: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
-License: MPL-2.0
-
 # Bot directives
 Files: .machine_readable/bot_directives/*
 Copyright: 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
