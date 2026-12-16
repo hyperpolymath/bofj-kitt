@@ -23,6 +23,7 @@ jobs:
   deed-validate:
     name: Validate DEED manifests
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Checkout repository
