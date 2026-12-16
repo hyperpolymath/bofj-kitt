@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Handover — bofj-kitt, Sonnet restart, 2026-12-16
+:toc: preamble
+
+The owner confirmed on 2026-12-16 that this thread restarts on Sonnet
+(doctrine 16: contractiles, handover and wiki are upkeep). This file is the
+starting point for that thread. When it disagrees with
+`docs/status/PROOF-STATUS.adoc` or `CHANGELOG.adoc` on `main`, those files win.
+The earlier handover is `docs/handover/2026-12-08.adoc`.
+
+== Done
+
+* #167 (merged as `ed6b32d`) removed all 106 `.a2ml` files, the a2ml hook and
+  recipes, and the workflow checks that required a2ml. It added
+  `scripts/check-no-a2ml.sh` and its self-test to `estate-rules.yml`.
+* #168 (merged as `979688e`) updated the 2026-12-08 handover and PROOF-STATUS.
+* The forge wiki was republished from The-Titanic as signed commit `61bff24`,
+  and it matched `wiki/` on `main` at the time.
+* On The-Titanic, gh uses HTTPS for github.com and git signs every commit and
+  tag with `~/.ssh/git-signing2.pub` (loaded into the agent at
+  `~/.ssh/agent.sock` by the owner when needed).
+* On this branch (`chore/contractiles-from-template`, commit `6dafefb`):
+** `_base.ncl`, the six runners (`<verb>.ncl`) and `README.adoc` copied
+   unchanged from rsr-template-repo, replacing the orphan `bust.ncl`;
+** six `<verb>.k9.ncl` components with declarations rewritten for bofj-kitt;
+** the empty `.machine_readable/*.a2ml` stanza removed from the REUSE `dep5`.
+
+== Verification of the contractiles (2026-12-16)
+
+Nickel 1.18.0, downloaded from the nickel-lang release and checked against
+the template's pinned SHA-256
+(`9cba4dd65ae9915ec61f73033aafcff307a377665a83fd8f530df086763318cb`):
+
+* all 13 files typecheck (`nickel typecheck`, with the `K9!` line stripped
+  from the `.k9.ncl` files);
+* all six declarations export (`nickel export`);
+* the runners, `_base.ncl` and `README.adoc` are byte-identical to the
+  template (`cmp`);
+* `.github/hooks/validate-k9.sh`, `tests/k9_validation_test.sh`,
+  `tests/workflows/validate_k9_test.sh`, `scripts/check-no-a2ml.sh` and
+  `scripts/check-root-shape.sh` pass.
+
+The contractile CLI has never been built (the template's README says so), so
+nothing executes the declarations yet. Each probe was run by hand from the
+repository root. Of 57 probes, 50 exit 0. The other 7 are declared with a
+status that says so, and their notes match the exit codes seen:
+
+[cols="2,3,1,4", options="header"]
+|===
+|Verb, entry |Probe |Exit |Why
+
+|adjust `spdx-header-coverage` (failing)
+|tracked `*.sh` / `*.rs` without an SPDX header
+|1
+|4 files lack one: `.machine_readable/scripts/forge/git-cleanup.sh`,
+`scripts/invariant-path.sh`, `session/dispatch.sh`, `session/local-hooks.sh`.
+
+|adjust `json-canonical-form` (failing)
+|`provers.sh jcs --check` over every tracked `.json`
+|123
+|5 files are not canonical; `.devcontainer/devcontainer.json` is JSONC and
+does not parse. The gated subset passes.
+
+|bust `proof-contract-weakened` (declared)
+|`rust-proof-check.sh mutants`
+|3
+|Verus is `UNAVAILABLE` in the session (not on PATH). CI runs it weekly.
+
+|must `rust-proofs-verus` (declared)
+|`rust-proof-check.sh verus`
+|3
+|Same: Verus not on PATH here; CI runs it.
+
+|intend `e2e-workflow` (declared)
+|`test -f .github/workflows/e2e.yml`
+|1
+|A future intent (ROADMAP M3).
+
+|intend `signing-cert-mode` (declared)
+|`grep -qx cert .claude/signing/mode`
+|1
+|A future intent; the mode is `key` until the owner's CA ceremony.
+
+|trust `container-images-pinned` (failing)
+|every `FROM` line carries `@sha256:`
+|1
+|All four `FROM` lines use `cgr.dev/chainguard` images at `:latest` with no
+digest.
+|===
+
+== Open PRs
+
+* The draft PR for `chore/contractiles-from-template` (this branch). The owner
+  asked for it to be merged once CI is green. It has not run CI yet.
+
+== Next (in order, all asked for by the owner)
+
+. Merge the contractiles PR once CI is green.
+. Update `docs/handover/2026-12-08.adoc` (mark the `dep5` and `bust.ncl`
+  leftovers done, record the contractile set, and add a next step for the
+  unbuilt contractile CLI) and `wiki/Status-And-Open-Items.md` in a new PR;
+  merge it once CI is green.
+. Republish the wiki from The-Titanic (copy `wiki/*.md` into
+  `~/developer/hyper-repos/bofj-kitt.wiki`, commit signed, push), then clone
+  it and check it matches `main`.
+. Check PROOF-STATUS: record the weekly Rust-proofs run due Monday
+  2026-12-21 if it has run, and whether the proof inputs on `main` still
+  match the receipt commit. Open a PR only if there is something new, and
+  merge it once CI is green.
+
+== Owner actions
+
+. Add the git forges' SSH keys and `RADICLE_KEY`, so the mirror job stops
+  failing on every push to `main`.
+. Cut and sign `v0.3.0-alpha.1` on `9c1c5d8`, and decide what `release.yml`
+  should do.
+. Answer the licence-metadata review thread on #159.
+. Pin the container images by digest (the failing trust check above).
+. Optional: fix the 4 missing SPDX headers and the 6 non-canonical or
+  unparsable `.json` files (the failing adjust checks above).
+. Review the six declarations: they are policy text written for bofj-kitt
+  from its own docs.
+
+== Unpushed work
+
+None. Everything above is on `origin/chore/contractiles-from-template`.
