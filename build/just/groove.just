@@ -4,8 +4,52 @@
 # GROOVE PROTOCOL
 #
 # Imported by ../../Justfile via `import? "build/just/groove.just"`.
-# Template-placeholder hygiene. The Groove manifest itself is the static
-# `.well-known/groove/manifest.json`, which the dogfood gate checks in CI.
+# Recipes here configure and validate the Groove protocol manifest at
+# .machine_readable/integrations/groove.a2ml — port assignment, API surface
+# flags (REST/gRPC/GraphQL/WebSocket/SSE), and template-placeholder hygiene.
+# The manifest itself is consumed by the Groove bridge / unified API adapter.
+
+# Configure Groove protocol manifest (port assignment, API surfaces)
+groove-setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    MANIFEST=".machine_readable/integrations/groove.a2ml"
+    if [ ! -f "$MANIFEST" ]; then
+        echo "Error: $MANIFEST not found. Run 'just init' first."
+        exit 1
+    fi
+
+    echo "═══════════════════════════════════════════════════"
+    echo "  Groove Protocol Setup"
+    echo "═══════════════════════════════════════════════════"
+    echo ""
+    echo "Check PORT-REGISTRY.md before assigning a port:"
+    echo "  https://github.com/hyperpolymath/standards/blob/main/PORT-REGISTRY.md"
+    echo ""
+
+    read -rp "Primary port for this service: " PORT
+    [ -z "$PORT" ] && echo "Error: port required" && exit 1
+
+    echo ""
+    echo "Which API surfaces does this project expose?"
+    read -rp "  REST API? [Y/n]: " REST
+    read -rp "  gRPC? [y/N]: " GRPC
+    read -rp "  GraphQL? [y/N]: " GRAPHQL
+    read -rp "  WebSocket? [y/N]: " WS
+    read -rp "  SSE (Server-Sent Events)? [y/N]: " SSE
+
+    # Update port in manifest
+    sed -i "s/(port 0)/(port ${PORT})/" "$MANIFEST"
+
+    # Update API surface flags
+    [[ "$(printf '%s' "$GRPC" | tr '[:upper:]' '[:lower:]')" == "y" ]] && sed -i 's/(grpc.*enabled false)/(grpc    (enabled true)/' "$MANIFEST"
+    [[ "$(printf '%s' "$GRAPHQL" | tr '[:upper:]' '[:lower:]')" == "y" ]] && sed -i 's/(graphql.*enabled false)/(graphql (enabled true)/' "$MANIFEST"
+    [[ "$(printf '%s' "$WS" | tr '[:upper:]' '[:lower:]')" == "y" ]] && sed -i 's/(websocket.*enabled false)/(websocket (enabled true)/' "$MANIFEST"
+    [[ "$(printf '%s' "$SSE" | tr '[:upper:]' '[:lower:]')" == "y" ]] && sed -i 's/(sse.*enabled false)/(sse     (enabled true)/' "$MANIFEST"
+
+    echo ""
+    echo "Groove manifest updated: $MANIFEST"
+    echo "Port ${PORT} assigned. Add to PORT-REGISTRY.md if not already there."
 
 # Check for template placeholders that haven't been replaced
 verify-template:
